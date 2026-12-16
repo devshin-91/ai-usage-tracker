@@ -109,6 +109,7 @@ namespace AIUsageTracker
         {
             bool force = ForceRefresh;
             ForceRefresh = false;
+            if (seconds <= 0) return false;
             if (!force && (DateTime.Now - lastRun).TotalSeconds < seconds) return false;
             lastRun = DateTime.Now;
             return true;

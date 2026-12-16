@@ -303,9 +303,10 @@ namespace AIUsageTracker
         }
     }
 
-    // 한도 %는 두 경로 중 더 최근 값을 쓴다:
-    //  1) claude -p "/usage" : 공식 CLI의 로컬 명령. 모델 호출 없이 5분마다 조회
-    //  2) statusLine 스냅샷  : 터미널 세션이 돌 때 실시간으로 갱신
+    // 한도 %는 statusLine 스냅샷에서 읽는다. 스냅샷 갱신 경로:
+    //  1) CLI 터미널 세션이 돌 때 statusLine이 실시간 갱신
+    //  2) 스냅샷이 없거나 LimitIntervalSec(기본 5분)보다 오래되면
+    //     최소 프롬프트(--max-tokens 1)로 CLI를 호출해 statusLine을 발동
     class ClaudeProvider : Provider
     {
         // "{제목}: N% used · resets {날짜}" 형태의 줄을 모두 읽는다. 플랜에 따라 나오는 줄이 다르다:
@@ -323,6 +324,8 @@ namespace AIUsageTracker
         string cliExe;
         bool cliIsScript;
         bool subscriber;
+        DateTime probeLastRun = DateTime.MinValue;
+        public bool ProbeEnabled;  // --diagnose 등 일회성 실행에서는 꺼 둔다
         const string UsagePageUrl = "https://claude.ai/settings/usage";
 
         public ClaudeProvider()
@@ -335,7 +338,7 @@ namespace AIUsageTracker
         public override ServiceStatus Fetch()
         {
             var s = NewStatus();
-            if (Due(ref usageLastRun, LimitIntervalSec)) RunAuthCheck();
+            if (LimitIntervalSec > 0 && Due(ref usageLastRun, LimitIntervalSec)) RunAuthCheck();
 
             if (needsLogin)
             {
@@ -344,6 +347,8 @@ namespace AIUsageTracker
             else
             {
                 RefreshSnapshotIfChanged();
+                if (snapCache == null || IsSnapshotStale())
+                    RunLimitProbe();
                 s.Badge = plan ?? snapModel;
 
                 if (snapCache != null)
@@ -410,6 +415,27 @@ namespace AIUsageTracker
             catch { }
         }
 
+
+        bool IsSnapshotStale()
+        {
+            if (!snapCapturedAt.HasValue) return true;
+            return (DateTime.UtcNow - snapCapturedAt.Value).TotalSeconds > LimitIntervalSec;
+        }
+
+        // 스냅샷이 없거나 오래됐을 때 최소 CLI 호출로 statusLine을 발동시킨다.
+        // 1회 호출당 ~1 출력 토큰 소모 (사실상 무시할 수준).
+        void RunLimitProbe()
+        {
+            if (!ProbeEnabled || cliExe == null || needsLogin) return;
+            if (!Due(ref probeLastRun, LimitIntervalSec)) return;
+            try
+            {
+                string stderr;
+                Cli.Run(cliExe, cliIsScript, "-p \".\" --max-tokens 1 --output-format json", 30, out stderr);
+            }
+            catch { }
+            RefreshSnapshotIfChanged();
+        }
 
         void RefreshSnapshotIfChanged()
         {

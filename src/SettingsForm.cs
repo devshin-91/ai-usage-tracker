@@ -8,7 +8,7 @@ namespace AIUsageTracker
     // 톱니바퀴 버튼으로 여는 설정 창. 값을 바꾸면 바로 저장하고 위젯에 반영한다.
     class SettingsForm : Form
     {
-        static readonly int[] Intervals = { 1, 2, 3, 5, 10, 15, 30 };
+        static readonly int[] Intervals = { 0, 1, 2, 3, 5, 10, 15, 30 };
         static readonly int[] Opacities = { 100, 95, 90, 80, 70, 60 };
 
         static readonly Color Background = Color.FromArgb(32, 33, 36);
@@ -90,7 +90,7 @@ namespace AIUsageTracker
             int intervalIndex = Array.IndexOf(Intervals, 5);
             for (int i = 0; i < Intervals.Length; i++)
             {
-                intervalNames[i] = L.F("{0}분마다", Intervals[i]);
+                intervalNames[i] = Intervals[i] == 0 ? L.T("끄기") : L.F("{0}분마다", Intervals[i]);
                 if (Intervals[i] == current) intervalIndex = i;
             }
             var interval = AddCombo(L.T("한도 조회 간격"), intervalNames, intervalIndex, ref y, pad, fieldX, fieldW);

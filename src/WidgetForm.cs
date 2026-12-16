@@ -67,7 +67,9 @@ namespace AIUsageTracker
             appIcon = IconFactory.Create(32);
             Icon = appIcon;
 
-            providers.Add(new ClaudeProvider());
+            var claude = new ClaudeProvider();
+            claude.ProbeEnabled = true;
+            providers.Add(claude);
             providers.Add(new CodexProvider());
             providers.Add(new AntigravityProvider());
 
@@ -99,7 +101,7 @@ namespace AIUsageTracker
             L.Load(settings);
             Text = L.T("AI 사용량");
 
-            Provider.LimitIntervalSec = Math.Max(1, settings.GetInt("LimitIntervalMin", 5)) * 60;
+            Provider.LimitIntervalSec = settings.GetInt("LimitIntervalMin", 5) * 60;
             foreach (var p in providers)
             {
                 p.Enabled = settings.GetBool("Show." + p.Name, true);

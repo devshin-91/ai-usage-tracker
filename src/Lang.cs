@@ -134,6 +134,7 @@ namespace AIUsageTracker
             Add("언어", "Language", "言語", "语言");
             Add("한도 조회 간격", "Limit check interval", "上限の確認間隔", "限额检查间隔");
             Add("{0}분마다", "Every {0} min", "{0} 分ごと", "每 {0} 分钟");
+            Add("끄기", "Off", "オフ", "关闭");
             Add("불투명도", "Opacity", "不透明度", "不透明度");
             Add("항상 위에 표시", "Always on top", "常に手前に表示", "始终置顶");
             Add("Windows 시작 시 자동 실행", "Start with Windows", "Windows 起動時に自動実行", "开机自动启动");

@@ -2,6 +2,8 @@
 
 **English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
+> **⚠ Usage notice** — To keep limit percentages up to date when no CLI terminal session is active, the widget periodically runs a minimal Claude Code CLI call (~1 output token per call, every 5 minutes). This consumes a negligible but non-zero amount of your plan quota. You can disable this by setting the limit refresh interval to 0 in settings.
+
 A small floating widget for Windows 10/11 that shows how much of your **Claude Code** and **Codex** plan limits you have used, plus today's **Antigravity** activity. It is a single portable `.exe` (about 90 KB) with no installer and no runtime to install.
 
 <p>
