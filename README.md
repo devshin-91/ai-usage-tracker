@@ -2,6 +2,8 @@
 
 **English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
+> **⚠ Usage notice** — When no CLI terminal session is active, the widget periodically starts a short background Claude Code session to refresh rate-limit data. Each probe counts as a small conversation and consumes a portion of your plan quota — negligible on higher-tier plans but potentially noticeable on lower ones. You can disable this by setting the limit check interval to "Off" in settings.
+
 A small floating widget for Windows 10/11 that shows how much of your **Claude Code** and **Codex** plan limits you have used, plus today's **Antigravity** activity. It is a single portable `.exe` (about 90 KB) with no installer and no runtime to install.
 
 <p>
