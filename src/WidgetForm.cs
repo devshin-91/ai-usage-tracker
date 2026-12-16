@@ -648,6 +648,11 @@ namespace AIUsageTracker
 
         void ExitApp()
         {
+            foreach (var p in providers)
+            {
+                var cp = p as ClaudeProvider;
+                if (cp != null) cp.StopProbe();
+            }
             tray.Visible = false;
             Application.Exit();
         }

@@ -107,9 +107,9 @@ namespace AIUsageTracker
         // 느린 CLI 조회는 IntervalSec보다 드물게 돌리기 위한 판단
         protected bool Due(ref DateTime lastRun, int seconds)
         {
+            if (seconds <= 0) return false;
             bool force = ForceRefresh;
             ForceRefresh = false;
-            if (seconds <= 0) return false;
             if (!force && (DateTime.Now - lastRun).TotalSeconds < seconds) return false;
             lastRun = DateTime.Now;
             return true;

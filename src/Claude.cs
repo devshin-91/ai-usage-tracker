@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -303,10 +304,9 @@ namespace AIUsageTracker
         }
     }
 
-    // 한도 %는 statusLine 스냅샷에서 읽는다. 스냅샷 갱신 경로:
-    //  1) CLI 터미널 세션이 돌 때 statusLine이 실시간 갱신
-    //  2) 스냅샷이 없거나 LimitIntervalSec(기본 5분)보다 오래되면
-    //     최소 프롬프트(--max-tokens 1)로 CLI를 호출해 statusLine을 발동
+    // 한도 %는 statusLine 스냅샷에서 읽는다.
+    // CLI 터미널 세션이 돌 때 statusLine이 실시간 갱신하고,
+    // 터미널 세션이 없으면 --bg probe가 주기적으로 갱신한다.
     class ClaudeProvider : Provider
     {
         // "{제목}: N% used · resets {날짜}" 형태의 줄을 모두 읽는다. 플랜에 따라 나오는 줄이 다르다:
@@ -324,9 +324,13 @@ namespace AIUsageTracker
         string cliExe;
         bool cliIsScript;
         bool subscriber;
-        DateTime probeLastRun = DateTime.MinValue;
-        public bool ProbeEnabled;  // --diagnose 등 일회성 실행에서는 꺼 둔다
         const string UsagePageUrl = "https://claude.ai/settings/usage";
+
+        // --bg probe: CLI 터미널 세션이 없을 때 statusLine을 갱신한다
+        public bool ProbeEnabled;
+        string probeSessionId;
+        DateTime probeStartedAt;
+        DateTime probeFailedAt;
 
         public ClaudeProvider()
         {
@@ -337,8 +341,17 @@ namespace AIUsageTracker
 
         public override ServiceStatus Fetch()
         {
+            bool force = ForceRefresh;
+            ForceRefresh = false;
+
+            ReapProbe();
+
             var s = NewStatus();
-            if (LimitIntervalSec > 0 && Due(ref usageLastRun, LimitIntervalSec)) RunAuthCheck();
+            if (LimitIntervalSec > 0 && (force || (DateTime.Now - usageLastRun).TotalSeconds >= LimitIntervalSec))
+            {
+                usageLastRun = DateTime.Now;
+                RunAuthCheck();
+            }
 
             if (needsLogin)
             {
@@ -347,8 +360,6 @@ namespace AIUsageTracker
             else
             {
                 RefreshSnapshotIfChanged();
-                if (snapCache == null || IsSnapshotStale())
-                    RunLimitProbe();
                 s.Badge = plan ?? snapModel;
 
                 if (snapCache != null)
@@ -361,6 +372,8 @@ namespace AIUsageTracker
                     s.WebLinkText = L.T("사용 크레딧 확인 (claude.ai)");
                     s.WebLinkUrl = UsagePageUrl;
                 }
+
+                StartProbeIfNeeded();
             }
 
             try
@@ -375,6 +388,112 @@ namespace AIUsageTracker
                 s.Error = L.F("기록 읽기 실패: {0}", ex.Message);
             }
             return s;
+        }
+
+        void StartProbeIfNeeded()
+        {
+            if (!ProbeEnabled) return;
+            if (probeSessionId != null) return;
+            if (string.IsNullOrEmpty(cliExe)) return;
+            if (LimitIntervalSec <= 0) return;
+            if ((DateTime.Now - probeFailedAt).TotalSeconds < LimitIntervalSec) return;
+            try
+            {
+                if (File.Exists(Paths.ClaudeSnapshot))
+                {
+                    double age = (DateTime.Now - File.GetLastWriteTime(Paths.ClaudeSnapshot)).TotalSeconds;
+                    if (age < LimitIntervalSec) return;
+                }
+            }
+            catch { }
+
+            try
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                var psi = Cli.StartInfo(cliExe, cliIsScript, "--bg . --no-chrome");
+                psi.WorkingDirectory = home;
+                psi.StandardOutputEncoding = Encoding.UTF8;
+
+                string output;
+                using (var p = Process.Start(psi))
+                {
+                    p.StandardInput.Close();
+                    var stdout = p.StandardOutput.ReadToEndAsync();
+                    if (!p.WaitForExit(15000))
+                    {
+                        Cli.KillTree(p);
+                        probeFailedAt = DateTime.Now;
+                        return;
+                    }
+                    stdout.Wait(3000);
+                    output = stdout.Result ?? "";
+                }
+
+                int idx = output.IndexOf("backgrounded");
+                if (idx >= 0)
+                {
+                    string after = output.Substring(idx + "backgrounded".Length);
+                    int hStart = -1;
+                    int hLen = 0;
+                    for (int i = 0; i < after.Length; i++)
+                    {
+                        char c = after[i];
+                        bool hex = (c >= '0' && c <= '9')
+                                || (c >= 'a' && c <= 'f')
+                                || (c >= 'A' && c <= 'F');
+                        if (hex)
+                        {
+                            if (hStart < 0) hStart = i;
+                            hLen = i - hStart + 1;
+                        }
+                        else if (hStart >= 0)
+                            break;
+                    }
+                    if (hLen >= 6)
+                    {
+                        probeSessionId = after.Substring(hStart, hLen);
+                        probeStartedAt = DateTime.Now;
+                    }
+                }
+                if (probeSessionId == null) probeFailedAt = DateTime.Now;
+            }
+            catch { probeFailedAt = DateTime.Now; }
+        }
+
+        void ReapProbe()
+        {
+            if (probeSessionId == null) return;
+
+            bool done = false;
+            if ((DateTime.Now - probeStartedAt).TotalSeconds > 120) done = true;
+            if (!done)
+            {
+                try
+                {
+                    if (File.Exists(Paths.ClaudeSnapshot)
+                        && File.GetLastWriteTime(Paths.ClaudeSnapshot) > probeStartedAt)
+                        done = true;
+                }
+                catch { }
+            }
+            if (done) StopProbe();
+        }
+
+        public void StopProbe()
+        {
+            if (probeSessionId == null) return;
+            string id = probeSessionId;
+            probeSessionId = null;
+            if (string.IsNullOrEmpty(cliExe)) return;
+            try
+            {
+                var psi = Cli.StartInfo(cliExe, cliIsScript, "stop " + id);
+                var p = Process.Start(psi);
+                p.StandardInput.Close();
+                p.StandardOutput.ReadToEndAsync();
+                p.StandardError.ReadToEndAsync();
+            }
+            catch { }
         }
 
         void RunAuthCheck()
@@ -416,26 +535,6 @@ namespace AIUsageTracker
         }
 
 
-        bool IsSnapshotStale()
-        {
-            if (!snapCapturedAt.HasValue) return true;
-            return (DateTime.UtcNow - snapCapturedAt.Value).TotalSeconds > LimitIntervalSec;
-        }
-
-        // 스냅샷이 없거나 오래됐을 때 최소 CLI 호출로 statusLine을 발동시킨다.
-        // 1회 호출당 ~1 출력 토큰 소모 (사실상 무시할 수준).
-        void RunLimitProbe()
-        {
-            if (!ProbeEnabled || cliExe == null || needsLogin) return;
-            if (!Due(ref probeLastRun, LimitIntervalSec)) return;
-            try
-            {
-                string stderr;
-                Cli.Run(cliExe, cliIsScript, "-p \".\" --max-tokens 1 --output-format json", 30, out stderr);
-            }
-            catch { }
-            RefreshSnapshotIfChanged();
-        }
 
         void RefreshSnapshotIfChanged()
         {
