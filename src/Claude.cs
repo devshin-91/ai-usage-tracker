@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
+
 
 namespace AIUsageTracker
 {
@@ -310,20 +310,8 @@ namespace AIUsageTracker
     {
         // "{제목}: N% used · resets {날짜}" 형태의 줄을 모두 읽는다. 플랜에 따라 나오는 줄이 다르다:
         //   Current session / Current week (all models)        : 모든 구독
-        //   Current week (Sonnet only)                         : Max, Team
-        //   Current week (<모델 이름>)                          : 모델 전용 주간 한도가 있는 플랜
-        // 아직 모르는 제목이 나와도 그대로 표시한다.
-        static readonly Regex UsageLine = new Regex(
-            @"^\s*([^:\n]{2,80}?)\s*:\s*(\d+(?:\.\d+)?)%\s*used(?:.*?\bresets\s+(.+?))?\s*$",
-            RegexOptions.IgnoreCase | RegexOptions.Multiline);
-        static readonly Regex WeekScope = new Regex(@"^Current week\s*\(([^)]*)\)$", RegexOptions.IgnoreCase);
-
         readonly ClaudeTokenScanner scanner = new ClaudeTokenScanner();
         DateTime usageLastRun = DateTime.MinValue;
-        bool usageDisabled;
-        List<CachedWindow> usageWindows;
-        DateTime? usageAt;
-        Func<string> usageError;
         bool needsLogin;
         string plan;
         string cliExe;
@@ -341,11 +329,10 @@ namespace AIUsageTracker
         public override ServiceStatus Fetch()
         {
             var s = NewStatus();
-            if (Due(ref usageLastRun, LimitIntervalSec) && !usageDisabled) RunUsageCommand();
+            if (Due(ref usageLastRun, LimitIntervalSec)) RunAuthCheck();
 
             if (needsLogin)
             {
-                // 로그아웃 상태면 예전 계정의 statusLine 스냅샷도 쓰지 않는다
                 s.NeedLogin("claude auth login", cliExe, cliIsScript, "auth login");
             }
             else
@@ -355,23 +342,11 @@ namespace AIUsageTracker
                 var snapWindows = ReadSnapshot(out snapAt, out snapModel);
                 s.Badge = plan ?? snapModel;
 
-                // /usage 결과를 바탕으로 하고, statusLine 값이 더 최신이면 같은 한도(5시간/주간)만 덮어쓴다.
-                // statusLine에는 모델 전용 한도가 없으므로 그 줄들은 /usage 값을 그대로 둔다.
-                var rows = usageWindows != null ? new List<CachedWindow>(usageWindows) : new List<CachedWindow>();
-                s.UpdatedAt = usageWindows != null ? usageAt : null;
-                if (snapWindows != null && (usageWindows == null || snapAt > usageAt))
+                if (snapWindows != null)
                 {
-                    foreach (var sw in snapWindows)
-                    {
-                        int i = rows.FindIndex(r => r.Key == sw.Key);
-                        if (i >= 0) rows[i] = sw;
-                        else rows.Add(sw);
-                    }
+                    foreach (var sw in snapWindows) s.Windows.Add(sw.ToWindow());
                     s.UpdatedAt = snapAt;
                 }
-                foreach (var w in rows) s.Windows.Add(w.ToWindow());
-                if (usageError != null) s.Lines.Add(L.F("한도 %: {0}", usageError()));
-                // 잔여 크레딧과 지출 내역은 공식 CLI로 조회할 수 없어서 공식 페이지를 열어 주기만 한다
                 if (subscriber)
                 {
                     s.WebLinkText = L.T("사용 크레딧 확인 (claude.ai)");
@@ -393,7 +368,7 @@ namespace AIUsageTracker
             return s;
         }
 
-        void RunUsageCommand()
+        void RunAuthCheck()
         {
             bool isScript;
             string exe = Cli.Find("claude", new[]
@@ -406,128 +381,31 @@ namespace AIUsageTracker
             cliIsScript = isScript;
             if (exe == null)
             {
-                usageWindows = null;
                 subscriber = false;
-                usageError = () => L.F("{0} CLI를 찾을 수 없음", "claude");
+                plan = null;
                 return;
             }
 
             try
             {
-                // 공식 auth status 로 로그인 여부와 플랜을 먼저 확인한다
                 string stderr;
-                var auth = Cli.ParseJson(Cli.Run(exe, isScript, "auth status --json", 30, out stderr));
+                var auth = Cli.ParseJson(Cli.Run(exe, isScript, "auth status --json", 15, out stderr));
                 object loggedIn = Json.Get(auth, "loggedIn");
                 if (loggedIn is bool && !(bool)loggedIn)
                 {
                     needsLogin = true;
-                    usageWindows = null;
-                    usageError = null;
                     plan = null;
                     return;
                 }
                 string subscription = Json.Str(auth, "subscriptionType");
-                plan = Fmt.PlanName(subscription);
+                string planTier = Json.Str(auth, "planTier");
+                plan = Fmt.PlanName(subscription, planTier);
                 string method = Json.Str(auth, "authMethod") ?? "";
                 subscriber = !string.IsNullOrEmpty(subscription) && method.IndexOf("api", StringComparison.OrdinalIgnoreCase) < 0;
-                if (method.IndexOf("api", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    usageWindows = null;
-                    usageError = () => L.T("API 키 사용 중: 구독 한도 없음");
-                    return;
-                }
-
-                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --output-format json --no-session-persistence", 30, out stderr));
-                if (root == null)
-                {
-                    usageError = () => L.T("/usage 결과를 읽을 수 없음");
-                    return;
-                }
-                // 로컬 명령이 아니라 모델 대화로 처리됐다면(구버전 등) 사용량을 소모하지 않도록 이후 호출을 멈춘다
-                double? turns = Json.Num(root, "num_turns");
-                if (Json.Str(root, "local_command") != "usage" || (turns.HasValue && turns.Value > 0))
-                {
-                    usageDisabled = true;
-                    usageError = () => L.T("이 버전은 /usage 비대화형 조회를 지원하지 않음");
-                    return;
-                }
-
-                var windows = new List<CachedWindow>();
-                string text = (Json.Str(root, "result") ?? "").Replace("\r", "");
-                foreach (Match m in UsageLine.Matches(text))
-                {
-                    double pct = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
-                    windows.Add(Row(m.Groups[1].Value.Trim(), pct, ParseReset(m.Groups[3].Value)));
-                }
-                if (windows.Count == 0)
-                {
-                    usageWindows = null;
-                    usageError = () => L.T("구독 한도 정보 없음");
-                    return;
-                }
-                usageWindows = windows;
-                usageAt = DateTime.Now;
-                usageError = null;
             }
-            catch (TimeoutException)
-            {
-                usageError = () => L.T("/usage 응답 시간 초과");
-            }
-            catch (Exception ex)
-            {
-                usageError = () => L.F("/usage 실패: {0}", ex.Message);
-            }
+            catch { }
         }
 
-        // 키는 statusLine의 five_hour / seven_day 와 맞춘다
-        static CachedWindow Row(string title, double pct, DateTime? resets)
-        {
-            if (title.Equals("Current session", StringComparison.OrdinalIgnoreCase))
-                return new CachedWindow("five_hour", null, () => L.T("5시간"), pct, resets);
-            if (title.Equals("Current week", StringComparison.OrdinalIgnoreCase))
-                return new CachedWindow("seven_day", null, () => L.T("주간"), pct, resets);
-            var scope = WeekScope.Match(title);
-            if (scope.Success)
-            {
-                string name = scope.Groups[1].Value.Trim();
-                if (name.Equals("all models", StringComparison.OrdinalIgnoreCase))
-                    return new CachedWindow("seven_day", null, () => L.T("주간"), pct, resets);
-                // "Sonnet only" → "Sonnet", "Opus 4.6" → 그대로
-                name = Regex.Replace(name, @"\s+only$", "", RegexOptions.IgnoreCase);
-                return new CachedWindow("week:" + name, null, () => L.F("주간 {0}", name), pct, resets);
-            }
-            return new CachedWindow("other:" + title, null, () => title, pct, resets);
-        }
-
-        // "Oct 29, 9:30am (Asia/Seoul)", "Nov 4, 11pm", "9:30am" 형태. 시간대 표기는 PC 로컬 시간대와 같다.
-        static DateTime? ParseReset(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return null;
-            text = Regex.Replace(text, @"\s*\([^)]*\)\s*$", "").Trim();
-            text = Regex.Replace(text, @"(am|pm)\b", m => m.Value.ToUpperInvariant(), RegexOptions.IgnoreCase);
-            var formats = new[]
-            {
-                "MMM d, h:mmtt", "MMM d, htt", "MMM d h:mmtt", "MMM d htt", "MMM d",
-                "MMMM d, h:mmtt", "MMMM d, htt", "MMMM d",
-                "MMM d, yyyy, h:mmtt", "MMM d, yyyy h:mmtt", "MMM d, yyyy",
-                "h:mmtt", "htt",
-            };
-            DateTime dt;
-            if (!DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeLocal, out dt)) return null;
-            bool hasDate = Regex.IsMatch(text, @"^[A-Za-z]{3}");
-            bool hasYear = Regex.IsMatch(text, @"\d{4}");
-            if (!hasDate)
-            {
-                dt = DateTime.Today + dt.TimeOfDay;
-                if (dt < DateTime.Now) dt = dt.AddDays(1);
-            }
-            else if (!hasYear && dt < DateTime.Now.AddDays(-1))
-            {
-                dt = dt.AddYears(1);
-            }
-            return dt;
-        }
 
         static List<CachedWindow> ReadSnapshot(out DateTime? capturedAt, out string model)
         {

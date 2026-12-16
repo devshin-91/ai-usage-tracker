@@ -535,12 +535,30 @@ namespace AIUsageTracker
             return n.ToString(CultureInfo.InvariantCulture);
         }
 
-        // "prolite" → "Pro Lite", "edu_plus" → "Edu Plus"
+        // planTier (예: "max_5x") 또는 subscriptionType (예: "max") → 화면에 표시할 이름
         public static string PlanName(string plan)
         {
-            if (string.IsNullOrEmpty(plan) || plan == "unknown") return null;
-            plan = plan.Replace("prolite", "pro_lite").Replace("promax", "pro_max").Replace('_', ' ');
-            return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(plan);
+            return PlanName(plan, null);
+        }
+
+        static readonly Dictionary<string, string> KnownPlans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "free", "Free" },
+            { "pro", "Pro" },
+            { "pro_lite", "Pro Lite" },
+            { "max", "Max" },
+            { "max_5x", "Ultra" },
+        };
+
+        public static string PlanName(string subscriptionType, string planTier)
+        {
+            string key = !string.IsNullOrEmpty(planTier) && planTier != "unknown" ? planTier : subscriptionType;
+            if (string.IsNullOrEmpty(key) || key == "unknown") return null;
+            string display;
+            if (KnownPlans.TryGetValue(key, out display)) return display;
+            display = key.Replace('_', ' ');
+            display = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(display);
+            return display;
         }
 
         public static string WindowLabel(double minutes)
