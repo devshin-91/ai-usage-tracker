@@ -314,6 +314,12 @@ namespace AIUsageTracker
         DateTime usageLastRun = DateTime.MinValue;
         bool needsLogin;
         string plan;
+
+        // statusLine 스냅샷 캐시: 파일이 바뀌었을 때만 다시 읽는다
+        DateTime snapFileTime = DateTime.MinValue;
+        List<CachedWindow> snapCache;
+        DateTime? snapCapturedAt;
+        string snapModel;
         string cliExe;
         bool cliIsScript;
         bool subscriber;
@@ -337,15 +343,13 @@ namespace AIUsageTracker
             }
             else
             {
-                DateTime? snapAt;
-                string snapModel;
-                var snapWindows = ReadSnapshot(out snapAt, out snapModel);
+                RefreshSnapshotIfChanged();
                 s.Badge = plan ?? snapModel;
 
-                if (snapWindows != null)
+                if (snapCache != null)
                 {
-                    foreach (var sw in snapWindows) s.Windows.Add(sw.ToWindow());
-                    s.UpdatedAt = snapAt;
+                    foreach (var sw in snapCache) s.Windows.Add(sw.ToWindow());
+                    s.UpdatedAt = snapCapturedAt;
                 }
                 if (subscriber)
                 {
@@ -406,6 +410,19 @@ namespace AIUsageTracker
             catch { }
         }
 
+
+        void RefreshSnapshotIfChanged()
+        {
+            try
+            {
+                var fi = new FileInfo(Paths.ClaudeSnapshot);
+                if (!fi.Exists) return;
+                if (fi.LastWriteTimeUtc == snapFileTime) return;
+                snapFileTime = fi.LastWriteTimeUtc;
+            }
+            catch { return; }
+            snapCache = ReadSnapshot(out snapCapturedAt, out snapModel);
+        }
 
         static List<CachedWindow> ReadSnapshot(out DateTime? capturedAt, out string model)
         {

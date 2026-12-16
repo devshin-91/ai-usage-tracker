@@ -206,7 +206,7 @@ namespace AIUsageTracker
         void Tick()
         {
             foreach (var p in providers)
-                if (p.Enabled && !p.Busy && DateTime.Now >= p.NextDue) Start(p);
+                if (p.Enabled && !p.Busy && (DateTime.Now >= p.NextDue || p.ForceRefresh)) Start(p);
             if ((DateTime.Now - lastRepaint).TotalSeconds >= 15) UpdateLayoutAndPaint();
             if (TopMost && Visible && !IsActuallyTopMost) ApplyTopMost(true);
         }
