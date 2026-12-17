@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Text;
-
+using System.Text.RegularExpressions;
 
 namespace AIUsageTracker
 {
@@ -36,8 +36,18 @@ namespace AIUsageTracker
                 if (limits != null)
                 {
                     SaveSnapshot(model, limits);
-                    AddPart(parts, "5h", Json.Obj(limits, "five_hour"));
-                    AddPart(parts, "7d", Json.Obj(limits, "seven_day"));
+                    var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    AddPartIfPresent(parts, seenKeys, "five_hour", "5h", limits);
+                    AddPartIfPresent(parts, seenKeys, "seven_day", "7d", limits);
+                    foreach (var kv in limits)
+                    {
+                        if (seenKeys.Contains(kv.Key)) continue;
+                        var w = kv.Value as IDictionary<string, object>;
+                        if (w == null || !Json.Num(w, "used_percentage").HasValue) continue;
+                        string shortLabel = Json.Str(w, "label") ?? kv.Key.Replace("_", "");
+                        if (shortLabel.Length > 12) shortLabel = shortLabel.Substring(0, 12);
+                        AddPart(parts, shortLabel, w);
+                    }
                 }
                 double? ctx = Json.Num(root, "context_window", "used_percentage");
                 if (ctx.HasValue) parts.Add("ctx " + Math.Round(ctx.Value) + "%");
@@ -53,6 +63,14 @@ namespace AIUsageTracker
             }
             catch { }
             return 0;
+        }
+
+        static void AddPartIfPresent(List<string> parts, HashSet<string> seen, string key, string label, IDictionary<string, object> limits)
+        {
+            var w = Json.Obj(limits, key);
+            if (w == null) return;
+            seen.Add(key);
+            AddPart(parts, label, w);
         }
 
         static void AddPart(List<string> parts, string label, IDictionary<string, object> window)
@@ -304,17 +322,34 @@ namespace AIUsageTracker
         }
     }
 
-    // 한도 %는 statusLine 스냅샷에서 읽는다.
-    // CLI 터미널 세션이 돌 때 statusLine이 실시간 갱신하고,
-    // 터미널 세션이 없으면 --bg probe가 주기적으로 갱신한다.
+    // 한도 %는 두 경로 중 더 최근 값을 쓴다:
+    //  1) claude -p "/usage" : 공식 CLI의 로컬 명령. 모델 호출 없이 주기적으로 조회 (모델 전용 한도 포함)
+    //  2) statusLine 스냅샷  : 터미널 세션이 돌 때 실시간으로 갱신
     class ClaudeProvider : Provider
     {
         // "{제목}: N% used · resets {날짜}" 형태의 줄을 모두 읽는다. 플랜에 따라 나오는 줄이 다르다:
         //   Current session / Current week (all models)        : 모든 구독
+        //   Current week (Sonnet only)                         : Max, Team
+        //   Current week (<모델 이름>)                          : 모델 전용 주간 한도가 있는 플랜
+        // 아직 모르는 제목이 나와도 그대로 표시한다.
+        static readonly Regex UsageLine = new Regex(
+            @"^\s*([^:\n]{2,80}?)\s*:\s*(\d+(?:\.\d+)?)%\s*used(?:.*?\bresets\s+(.+?))?\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        static readonly Regex WeekScope = new Regex(@"^Current week\s*\(([^)]*)\)$", RegexOptions.IgnoreCase);
+
         readonly ClaudeTokenScanner scanner = new ClaudeTokenScanner();
         DateTime usageLastRun = DateTime.MinValue;
+        bool usageDisabled;
+        List<CachedWindow> usageWindows;
+        DateTime? usageAt;
+        Func<string> usageError;
         bool needsLogin;
         string plan;
+
+        // ~/.claude.json cachedUsageUtilization 캐시 (Fable 등 모델별 한도)
+        DateTime utilFileTime = DateTime.MinValue;
+        List<CachedWindow> utilCache;
+        DateTime? utilCapturedAt;
 
         // statusLine 스냅샷 캐시: 파일이 바뀌었을 때만 다시 읽는다
         DateTime snapFileTime = DateTime.MinValue;
@@ -347,10 +382,10 @@ namespace AIUsageTracker
             ReapProbe();
 
             var s = NewStatus();
-            if (LimitIntervalSec > 0 && (force || (DateTime.Now - usageLastRun).TotalSeconds >= LimitIntervalSec))
+            if (LimitIntervalSec > 0 && !usageDisabled && (force || (DateTime.Now - usageLastRun).TotalSeconds >= LimitIntervalSec))
             {
                 usageLastRun = DateTime.Now;
-                RunAuthCheck();
+                RunUsageCommand();
             }
 
             if (needsLogin)
@@ -359,14 +394,46 @@ namespace AIUsageTracker
             }
             else
             {
+                RefreshUtilIfChanged();
                 RefreshSnapshotIfChanged();
                 s.Badge = plan ?? snapModel;
 
+                // 1) cachedUsageUtilization (Fable 등 모델별 한도 포함)
+                // 2) /usage 결과 overlay
+                // 3) statusLine 스냅샷 overlay (활성 세션에서 가장 최신)
+                var rows = new List<CachedWindow>();
+                DateTime? latestAt = null;
+
+                if (utilCache != null)
+                {
+                    rows.AddRange(utilCache);
+                    latestAt = utilCapturedAt;
+                }
+                if (usageWindows != null)
+                {
+                    foreach (var uw in usageWindows)
+                    {
+                        int i = rows.FindIndex(r => r.Key == uw.Key);
+                        if (i >= 0) rows[i] = uw;
+                        else rows.Add(uw);
+                    }
+                    if (usageAt.HasValue && (!latestAt.HasValue || usageAt > latestAt))
+                        latestAt = usageAt;
+                }
                 if (snapCache != null)
                 {
-                    foreach (var sw in snapCache) s.Windows.Add(sw.ToWindow());
-                    s.UpdatedAt = snapCapturedAt;
+                    foreach (var sw in snapCache)
+                    {
+                        int i = rows.FindIndex(r => r.Key == sw.Key);
+                        if (i >= 0) rows[i] = sw;
+                        else rows.Add(sw);
+                    }
+                    if (snapCapturedAt.HasValue && (!latestAt.HasValue || snapCapturedAt > latestAt))
+                        latestAt = snapCapturedAt;
                 }
+                s.UpdatedAt = latestAt;
+                foreach (var w in rows) s.Windows.Add(w.ToWindow());
+                if (usageError != null && !usageDisabled) s.Lines.Add(L.F("한도 %: {0}", usageError()));
                 if (subscriber)
                 {
                     s.WebLinkText = L.T("사용 크레딧 확인 (claude.ai)");
@@ -496,7 +563,7 @@ namespace AIUsageTracker
             catch { }
         }
 
-        void RunAuthCheck()
+        void RunUsageCommand()
         {
             bool isScript;
             string exe = Cli.Find("claude", new[]
@@ -509,7 +576,9 @@ namespace AIUsageTracker
             cliIsScript = isScript;
             if (exe == null)
             {
+                usageWindows = null;
                 subscriber = false;
+                usageError = () => L.F("{0} CLI를 찾을 수 없음", "claude");
                 plan = null;
                 return;
             }
@@ -522,6 +591,8 @@ namespace AIUsageTracker
                 if (loggedIn is bool && !(bool)loggedIn)
                 {
                     needsLogin = true;
+                    usageWindows = null;
+                    usageError = null;
                     plan = null;
                     return;
                 }
@@ -530,11 +601,115 @@ namespace AIUsageTracker
                 plan = Fmt.PlanName(subscription, planTier);
                 string method = Json.Str(auth, "authMethod") ?? "";
                 subscriber = !string.IsNullOrEmpty(subscription) && method.IndexOf("api", StringComparison.OrdinalIgnoreCase) < 0;
+                if (method.IndexOf("api", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    usageWindows = null;
+                    usageError = () => L.T("API 키 사용 중: 구독 한도 없음");
+                    return;
+                }
+
+                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --output-format json --no-session-persistence", 10, out stderr));
+                if (root == null)
+                {
+                    usageError = () => L.T("/usage 결과를 읽을 수 없음");
+                    return;
+                }
+                double? turns = Json.Num(root, "num_turns");
+                if (Json.Str(root, "local_command") != "usage" || (turns.HasValue && turns.Value > 0))
+                {
+                    usageDisabled = true;
+                    usageError = () => L.T("이 버전은 /usage 비대화형 조회를 지원하지 않음");
+                    return;
+                }
+
+                var windows = new List<CachedWindow>();
+                string text = (Json.Str(root, "result") ?? "").Replace("\r", "");
+                foreach (Match m in UsageLine.Matches(text))
+                {
+                    double pct = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                    windows.Add(Row(m.Groups[1].Value.Trim(), pct, ParseReset(m.Groups[3].Value)));
+                }
+                if (windows.Count == 0)
+                {
+                    usageWindows = null;
+                    usageError = () => L.T("구독 한도 정보 없음");
+                    return;
+                }
+                usageWindows = windows;
+                usageAt = DateTime.Now;
+                usageError = null;
             }
-            catch { }
+            catch (TimeoutException)
+            {
+                usageDisabled = true;
+                usageError = () => L.T("/usage 응답 시간 초과");
+            }
+            catch (Exception ex)
+            {
+                usageError = () => L.F("/usage 실패: {0}", ex.Message);
+            }
         }
 
+        static CachedWindow Row(string title, double pct, DateTime? resets)
+        {
+            if (title.Equals("Current session", StringComparison.OrdinalIgnoreCase))
+                return new CachedWindow("five_hour", null, () => L.T("5시간"), pct, resets);
+            if (title.Equals("Current week", StringComparison.OrdinalIgnoreCase))
+                return new CachedWindow("seven_day", null, () => L.T("주간"), pct, resets);
+            var scope = WeekScope.Match(title);
+            if (scope.Success)
+            {
+                string name = scope.Groups[1].Value.Trim();
+                if (name.Equals("all models", StringComparison.OrdinalIgnoreCase))
+                    return new CachedWindow("seven_day", null, () => L.T("주간"), pct, resets);
+                name = Regex.Replace(name, @"\s+only$", "", RegexOptions.IgnoreCase);
+                return new CachedWindow("week:" + name, null, () => L.F("주간 {0}", name), pct, resets);
+            }
+            return new CachedWindow("other:" + title, null, () => title, pct, resets);
+        }
 
+        static DateTime? ParseReset(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            text = Regex.Replace(text, @"\s*\([^)]*\)\s*$", "").Trim();
+            text = Regex.Replace(text, @"(am|pm)\b", m => m.Value.ToUpperInvariant(), RegexOptions.IgnoreCase);
+            var formats = new[]
+            {
+                "MMM d, h:mmtt", "MMM d, htt", "MMM d h:mmtt", "MMM d htt", "MMM d",
+                "MMMM d, h:mmtt", "MMMM d, htt", "MMMM d",
+                "MMM d, yyyy, h:mmtt", "MMM d, yyyy h:mmtt", "MMM d, yyyy",
+                "h:mmtt", "htt",
+            };
+            DateTime dt;
+            if (!DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeLocal, out dt)) return null;
+            bool hasDate = Regex.IsMatch(text, @"^[A-Za-z]{3}");
+            bool hasYear = Regex.IsMatch(text, @"\d{4}");
+            if (!hasDate)
+            {
+                dt = DateTime.Today + dt.TimeOfDay;
+                if (dt < DateTime.Now) dt = dt.AddDays(1);
+            }
+            else if (!hasYear && dt < DateTime.Now.AddDays(-1))
+            {
+                dt = dt.AddYears(1);
+            }
+            return dt;
+        }
+
+        void RefreshUtilIfChanged()
+        {
+            try
+            {
+                string path = Path.Combine(Paths.Home, ".claude.json");
+                var fi = new FileInfo(path);
+                if (!fi.Exists) return;
+                if (fi.LastWriteTimeUtc == utilFileTime) return;
+                utilFileTime = fi.LastWriteTimeUtc;
+            }
+            catch { return; }
+            utilCache = ReadCachedUtilization(out utilCapturedAt);
+        }
 
         void RefreshSnapshotIfChanged()
         {
@@ -548,6 +723,97 @@ namespace AIUsageTracker
             catch { return; }
             snapCache = ReadSnapshot(out snapCapturedAt, out snapModel);
         }
+
+        static List<CachedWindow> ReadCachedUtilization(out DateTime? fetchedAt)
+        {
+            fetchedAt = null;
+            try
+            {
+                string path = Path.Combine(Paths.Home, ".claude.json");
+                if (!File.Exists(path)) return null;
+                var root = Json.Parse(File.ReadAllText(path, Encoding.UTF8));
+                if (root == null) return null;
+                var cache = Json.Obj(root, "cachedUsageUtilization");
+                if (cache == null) return null;
+
+                double? fetchedMs = Json.Num(cache, "fetchedAtMs");
+                if (fetchedMs.HasValue)
+                    fetchedAt = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                        .AddMilliseconds(fetchedMs.Value).ToLocalTime();
+
+                var util = Json.Obj(cache, "utilization");
+                if (util == null) return null;
+
+                var list = new List<CachedWindow>();
+
+                var fh = Json.Obj(util, "five_hour");
+                if (fh != null)
+                {
+                    double? pct = Json.Num(fh, "utilization_precise");
+                    if (pct.HasValue)
+                        list.Add(new CachedWindow("five_hour", null, () => L.T("5시간"),
+                            Math.Round(pct.Value * 100), ParseIso(Json.Str(fh, "resets_at"))));
+                }
+
+                var sd = Json.Obj(util, "seven_day");
+                if (sd != null)
+                {
+                    double? pct = Json.Num(sd, "utilization_precise");
+                    if (pct.HasValue)
+                        list.Add(new CachedWindow("seven_day", null, () => L.T("주간"),
+                            Math.Round(pct.Value * 100), ParseIso(Json.Str(sd, "resets_at"))));
+                }
+
+                var limitsArr = Json.Get(util, "limits") as object[];
+                if (limitsArr != null)
+                {
+                    foreach (var item in limitsArr)
+                    {
+                        var obj = item as IDictionary<string, object>;
+                        if (obj == null) continue;
+                        if (Json.Str(obj, "kind") != "weekly_scoped") continue;
+                        string displayName = Json.Str(obj, "scope", "model", "display_name");
+                        if (string.IsNullOrEmpty(displayName)) continue;
+                        double? pct = Json.Num(obj, "percent_precise");
+                        if (!pct.HasValue) continue;
+                        string scopeKey = Json.Str(obj, "scope_key") ?? displayName.ToLowerInvariant();
+                        string name = displayName;
+                        list.Add(new CachedWindow("week:" + scopeKey, null,
+                            () => L.F("주간 {0}", name),
+                            Math.Round(pct.Value * 100), ParseIso(Json.Str(obj, "resets_at"))));
+                    }
+                }
+                return list.Count > 0 ? list : null;
+            }
+            catch { return null; }
+        }
+
+        static DateTime? ParseIso(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return null;
+            DateTimeOffset dto;
+            if (DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out dto))
+                return dto.LocalDateTime;
+            return null;
+        }
+
+        static readonly string[] KnownLimitKeys = { "five_hour", "seven_day", "spend_limit" };
+
+        static readonly Dictionary<string, Func<string>> KnownLimitLabels = new Dictionary<string, Func<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "five_hour", () => L.T("5시간") },
+            { "seven_day", () => L.T("주간") },
+            { "spend_limit", () => L.T("지출") },
+        };
+
+        static readonly string[][] TimeSuffixes =
+        {
+            new[] { "five_hour", "5시간" },
+            new[] { "seven_day", "주간" },
+            new[] { "daily", "일간" },
+            new[] { "weekly", "주간" },
+            new[] { "monthly", "월간" },
+        };
 
         static List<CachedWindow> ReadSnapshot(out DateTime? capturedAt, out string model)
         {
@@ -568,18 +834,71 @@ namespace AIUsageTracker
             double? captured = Json.Num(snap, "captured_at");
             if (captured.HasValue) capturedAt = Fmt.FromUnix(captured.Value);
             model = Json.Str(snap, "model");
+            var limits = Json.Obj(snap, "rate_limits");
+            if (limits == null) return new List<CachedWindow>();
+
             var list = new List<CachedWindow>();
-            AddWindow(list, "five_hour", () => L.T("5시간"), Json.Obj(snap, "rate_limits", "five_hour"));
-            AddWindow(list, "seven_day", () => L.T("주간"), Json.Obj(snap, "rate_limits", "seven_day"));
-            AddWindow(list, "spend_limit", () => L.T("지출"), Json.Obj(snap, "rate_limits", "spend_limit"));
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var key in KnownLimitKeys)
+            {
+                var w = Json.Obj(limits, key);
+                if (w == null) continue;
+                seen.Add(key);
+                Func<string> label;
+                KnownLimitLabels.TryGetValue(key, out label);
+                AddWindow(list, key, null, label, w);
+            }
+
+            foreach (var kv in limits)
+            {
+                if (seen.Contains(kv.Key)) continue;
+                var w = kv.Value as IDictionary<string, object>;
+                if (w == null || !Json.Num(w, "used_percentage").HasValue) continue;
+                Func<string> group, label;
+                ParseLimitKey(kv.Key, w, out group, out label);
+                AddWindow(list, kv.Key, group, label, w);
+            }
+
             return list;
         }
 
-        static void AddWindow(List<CachedWindow> list, string key, Func<string> label, IDictionary<string, object> w)
+        static void ParseLimitKey(string key, IDictionary<string, object> w, out Func<string> group, out Func<string> label)
+        {
+            group = null;
+            label = null;
+            string explicit_ = Json.Str(w, "label") ?? Json.Str(w, "display_name");
+            if (!string.IsNullOrEmpty(explicit_))
+            {
+                label = () => explicit_;
+                return;
+            }
+            foreach (var ts in TimeSuffixes)
+            {
+                string suffix = ts[0], translated = ts[1];
+                if (key.EndsWith("_" + suffix, StringComparison.OrdinalIgnoreCase) && key.Length > suffix.Length + 1)
+                {
+                    string prefix = key.Substring(0, key.Length - suffix.Length - 1);
+                    string groupName = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(prefix.Replace('_', ' '));
+                    group = () => groupName;
+                    label = () => L.T(translated);
+                    return;
+                }
+                if (string.Equals(key, suffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    label = () => L.T(translated);
+                    return;
+                }
+            }
+            string humanized = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(key.Replace('_', ' '));
+            label = () => humanized;
+        }
+
+        static void AddWindow(List<CachedWindow> list, string key, Func<string> group, Func<string> label, IDictionary<string, object> w)
         {
             if (w == null) return;
             double? resets = Json.Num(w, "resets_at");
-            list.Add(new CachedWindow(key, null, label, Json.Num(w, "used_percentage"), resets.HasValue ? Fmt.FromUnix(resets.Value) : (DateTime?)null));
+            list.Add(new CachedWindow(key, group, label, Json.Num(w, "used_percentage"), resets.HasValue ? Fmt.FromUnix(resets.Value) : (DateTime?)null));
         }
     }
 }
