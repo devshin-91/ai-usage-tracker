@@ -548,7 +548,7 @@ namespace AIUsageTracker
                 }
 
                 // --safe-mode: 훅·플러그인·MCP를 불러오지 않아 빠르다 (기본 실행은 제한 시간을 넘기기도 한다)
-                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --safe-mode --output-format json --no-session-persistence", 10, out stderr));
+                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --safe-mode --output-format json --no-session-persistence", 30, out stderr));
                 if (root == null)
                 {
                     usageError = () => L.T("/usage 결과를 읽을 수 없음");
