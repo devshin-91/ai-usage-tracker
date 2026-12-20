@@ -361,12 +361,6 @@ namespace AIUsageTracker
         bool subscriber;
         const string UsagePageUrl = "https://claude.ai/settings/usage";
 
-        // --bg probe: CLI 터미널 세션이 없을 때 statusLine을 갱신한다
-        public bool ProbeEnabled;
-        string probeSessionId;
-        DateTime probeStartedAt;
-        DateTime probeFailedAt;
-
         public ClaudeProvider()
         {
             Name = "Claude Code";
@@ -378,8 +372,6 @@ namespace AIUsageTracker
         {
             bool force = ForceRefresh;
             ForceRefresh = false;
-
-            ReapProbe();
 
             var s = NewStatus();
             if (LimitIntervalSec > 0 && !usageDisabled && (force || (DateTime.Now - usageLastRun).TotalSeconds >= LimitIntervalSec))
@@ -439,8 +431,6 @@ namespace AIUsageTracker
                     s.WebLinkText = L.T("사용 크레딧 확인 (claude.ai)");
                     s.WebLinkUrl = UsagePageUrl;
                 }
-
-                StartProbeIfNeeded();
             }
 
             try
@@ -455,112 +445,6 @@ namespace AIUsageTracker
                 s.Error = L.F("기록 읽기 실패: {0}", ex.Message);
             }
             return s;
-        }
-
-        void StartProbeIfNeeded()
-        {
-            if (!ProbeEnabled) return;
-            if (probeSessionId != null) return;
-            if (string.IsNullOrEmpty(cliExe)) return;
-            if (LimitIntervalSec <= 0) return;
-            if ((DateTime.Now - probeFailedAt).TotalSeconds < LimitIntervalSec) return;
-            try
-            {
-                if (File.Exists(Paths.ClaudeSnapshot))
-                {
-                    double age = (DateTime.Now - File.GetLastWriteTime(Paths.ClaudeSnapshot)).TotalSeconds;
-                    if (age < LimitIntervalSec) return;
-                }
-            }
-            catch { }
-
-            try
-            {
-                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                var psi = Cli.StartInfo(cliExe, cliIsScript, "--bg . --no-chrome");
-                psi.WorkingDirectory = home;
-                psi.StandardOutputEncoding = Encoding.UTF8;
-
-                string output;
-                using (var p = Process.Start(psi))
-                {
-                    p.StandardInput.Close();
-                    var stdout = p.StandardOutput.ReadToEndAsync();
-                    if (!p.WaitForExit(15000))
-                    {
-                        Cli.KillTree(p);
-                        probeFailedAt = DateTime.Now;
-                        return;
-                    }
-                    stdout.Wait(3000);
-                    output = stdout.Result ?? "";
-                }
-
-                int idx = output.IndexOf("backgrounded");
-                if (idx >= 0)
-                {
-                    string after = output.Substring(idx + "backgrounded".Length);
-                    int hStart = -1;
-                    int hLen = 0;
-                    for (int i = 0; i < after.Length; i++)
-                    {
-                        char c = after[i];
-                        bool hex = (c >= '0' && c <= '9')
-                                || (c >= 'a' && c <= 'f')
-                                || (c >= 'A' && c <= 'F');
-                        if (hex)
-                        {
-                            if (hStart < 0) hStart = i;
-                            hLen = i - hStart + 1;
-                        }
-                        else if (hStart >= 0)
-                            break;
-                    }
-                    if (hLen >= 6)
-                    {
-                        probeSessionId = after.Substring(hStart, hLen);
-                        probeStartedAt = DateTime.Now;
-                    }
-                }
-                if (probeSessionId == null) probeFailedAt = DateTime.Now;
-            }
-            catch { probeFailedAt = DateTime.Now; }
-        }
-
-        void ReapProbe()
-        {
-            if (probeSessionId == null) return;
-
-            bool done = false;
-            if ((DateTime.Now - probeStartedAt).TotalSeconds > 120) done = true;
-            if (!done)
-            {
-                try
-                {
-                    if (File.Exists(Paths.ClaudeSnapshot)
-                        && File.GetLastWriteTime(Paths.ClaudeSnapshot) > probeStartedAt)
-                        done = true;
-                }
-                catch { }
-            }
-            if (done) StopProbe();
-        }
-
-        public void StopProbe()
-        {
-            if (probeSessionId == null) return;
-            string id = probeSessionId;
-            probeSessionId = null;
-            if (string.IsNullOrEmpty(cliExe)) return;
-            try
-            {
-                var psi = Cli.StartInfo(cliExe, cliIsScript, "stop " + id);
-                var p = Process.Start(psi);
-                p.StandardInput.Close();
-                p.StandardOutput.ReadToEndAsync();
-                p.StandardError.ReadToEndAsync();
-            }
-            catch { }
         }
 
         void RunUsageCommand()

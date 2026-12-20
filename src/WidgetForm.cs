@@ -67,9 +67,7 @@ namespace AIUsageTracker
             appIcon = IconFactory.Create(32);
             Icon = appIcon;
 
-            var claude = new ClaudeProvider();
-            claude.ProbeEnabled = true;
-            providers.Add(claude);
+            providers.Add(new ClaudeProvider());
             providers.Add(new CodexProvider());
             providers.Add(new AntigravityProvider());
 
@@ -648,11 +646,6 @@ namespace AIUsageTracker
 
         void ExitApp()
         {
-            foreach (var p in providers)
-            {
-                var cp = p as ClaudeProvider;
-                if (cp != null) cp.StopProbe();
-            }
             tray.Visible = false;
             Application.Exit();
         }
