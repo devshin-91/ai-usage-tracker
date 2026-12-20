@@ -2,8 +2,6 @@
 
 [English](README.md) | [한국어](README.ko.md) | **日本語** | [简体中文](README.zh-CN.md)
 
-> **⚠ 使用量に関するお知らせ** — CLI ターミナルセッションがアクティブでないとき、ウィジェットはレート制限データを更新するために、短いバックグラウンド Claude Code セッションを定期的に開始します。各プローブは短い会話として扱われ、プランの使用量の一部を消費します。上位プランでは無視できる程度ですが、下位プランでは影響が出る場合があります。設定で上限の確認間隔を「オフ」にすると無効化できます。
-
 **Claude Code** と **Codex** のプラン上限をどれだけ使ったか、そして今日の **Antigravity** の活動を画面上に表示する、Windows 10/11 向けのフローティングウィジェットです。インストーラーやランタイムは不要で、実行ファイル 1 つ（約 90KB）で動くポータブルアプリです。
 
 <p>
@@ -66,7 +64,7 @@ CLI がないサービスは「CLI が見つかりません」と表示される
 | サービス | データ | 取得元 |
 |---|---|---|
 | Claude Code | ログイン状態、プラン | `claude auth status --json` |
-| Claude Code | 上限 | `claude -p "/usage" --output-format json --no-session-persistence`（モデルを呼び出さないローカルコマンド） |
+| Claude Code | 上限 | `claude -p "/usage" --safe-mode --output-format json --no-session-persistence`（モデルを呼び出さないローカルコマンド） |
 | Claude Code | 今日のトークン | `~/.claude/projects/**/*.jsonl`（読み取り専用） |
 | Codex | ログイン状態、上限、プラン、クレジット | `codex app-server` JSON-RPC: `account/read`、`account/rateLimits/read` |
 | Antigravity | 今日の会話数、実行状態 | `~/.gemini/antigravity*/conversations` のファイル時刻、プロセス一覧 |

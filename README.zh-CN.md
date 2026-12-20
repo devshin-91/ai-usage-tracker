@@ -2,8 +2,6 @@
 
 [English](README.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | **简体中文**
 
-> **⚠ 用量提示** — 当没有活跃的 CLI 终端会话时，小组件会定期启动一个简短的后台 Claude Code 会话来刷新速率限制数据。每次探测算作一次简短对话，会消耗一小部分套餐用量。在高级套餐中可以忽略不计，但在低级套餐中可能会有影响。可以在设置中将限额检查间隔设为"关闭"来禁用此功能。
-
 一个适用于 Windows 10/11 的悬浮小组件，在屏幕上显示 **Claude Code** 和 **Codex** 的套餐限额已用了多少，以及今日的 **Antigravity** 活动。无需安装程序或运行时，只有一个可执行文件（约 90KB），属于便携式应用。
 
 <p>
@@ -66,7 +64,7 @@
 | 服务 | 数据 | 来源 |
 |---|---|---|
 | Claude Code | 登录状态、套餐 | `claude auth status --json` |
-| Claude Code | 限额 | `claude -p "/usage" --output-format json --no-session-persistence`（不调用模型的本地命令） |
+| Claude Code | 限额 | `claude -p "/usage" --safe-mode --output-format json --no-session-persistence`（不调用模型的本地命令） |
 | Claude Code | 今日 token | `~/.claude/projects/**/*.jsonl`（只读） |
 | Codex | 登录状态、限额、套餐、额度 | `codex app-server` JSON-RPC：`account/read`、`account/rateLimits/read` |
 | Antigravity | 今日对话数、运行状态 | `~/.gemini/antigravity*/conversations` 的文件时间、进程列表 |

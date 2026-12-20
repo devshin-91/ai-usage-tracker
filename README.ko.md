@@ -2,8 +2,6 @@
 
 [English](README.md) | **한국어** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-> **⚠ 사용량 안내** — CLI 터미널 세션이 없을 때 위젯은 한도 데이터를 갱신하기 위해 주기적으로 짧은 백그라운드 Claude Code 세션을 실행합니다. 1회 호출이 짧은 대화로 취급되어 플랜 사용량의 일부를 소모합니다. 상위 플랜에서는 무시할 수 있는 수준이지만 하위 플랜에서는 체감될 수 있습니다. 설정에서 한도 조회 간격을 "끄기"로 바꾸면 비활성화할 수 있습니다.
-
 **Claude Code**, **Codex** 플랜 한도를 얼마나 썼는지와 오늘의 **Antigravity** 활동을 화면 위에 띄워 보여 주는 Windows 10/11용 위젯입니다. 설치 프로그램이나 런타임 설치 없이 실행 파일 하나(약 90KB)로 동작하는 포터블 앱입니다.
 
 <p>
@@ -66,7 +64,7 @@ CLI가 없는 서비스는 "CLI를 찾을 수 없음"만 표시되고, 나머지
 | 서비스 | 데이터 | 출처 |
 |---|---|---|
 | Claude Code | 로그인 여부, 플랜 | `claude auth status --json` |
-| Claude Code | 한도 | `claude -p "/usage" --output-format json --no-session-persistence` (모델을 호출하지 않는 로컬 명령) |
+| Claude Code | 한도 | `claude -p "/usage" --safe-mode --output-format json --no-session-persistence` (모델을 호출하지 않는 로컬 명령) |
 | Claude Code | 오늘 토큰 | `~/.claude/projects/**/*.jsonl` (읽기 전용) |
 | Codex | 로그인 여부, 한도, 플랜, 크레딧 | `codex app-server` JSON-RPC: `account/read`, `account/rateLimits/read` |
 | Antigravity | 오늘 대화 수, 실행 여부 | `~/.gemini/antigravity*/conversations` 파일 시각, 프로세스 목록 |

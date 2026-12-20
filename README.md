@@ -2,8 +2,6 @@
 
 **English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-> **⚠ Usage notice** — When no CLI terminal session is active, the widget periodically starts a short background Claude Code session to refresh rate-limit data. Each probe counts as a small conversation and consumes a portion of your plan quota — negligible on higher-tier plans but potentially noticeable on lower ones. You can disable this by setting the limit check interval to "Off" in settings.
-
 A small floating widget for Windows 10/11 that shows how much of your **Claude Code** and **Codex** plan limits you have used, plus today's **Antigravity** activity. It is a single portable `.exe` (about 90 KB) with no installer and no runtime to install.
 
 <p>
@@ -66,7 +64,7 @@ Changes apply immediately.
 | Service | Data | Source |
 |---|---|---|
 | Claude Code | Signed in?, plan | `claude auth status --json` |
-| Claude Code | Limits | `claude -p "/usage" --output-format json --no-session-persistence` (a local command, no model call) |
+| Claude Code | Limits | `claude -p "/usage" --safe-mode --output-format json --no-session-persistence` (a local command, no model call) |
 | Claude Code | Today's tokens | `~/.claude/projects/**/*.jsonl` (read-only) |
 | Codex | Signed in?, limits, plan, credits | `codex app-server` JSON-RPC: `account/read`, `account/rateLimits/read` |
 | Antigravity | Today's conversations, running state | `~/.gemini/antigravity*/conversations` file times, process list |
