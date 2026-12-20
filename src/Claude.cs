@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -361,11 +362,16 @@ namespace AIUsageTracker
         bool subscriber;
         const string UsagePageUrl = "https://claude.ai/settings/usage";
 
+        // 지금 로그인한 계정·플랜을 처음 본 시각. 그 전에 저장된 한도는 다른 계정 것일 수 있어 표시하지 않는다
+        string accountKey;
+        DateTime accountSince = DateTime.MinValue;
+
         public ClaudeProvider()
         {
             Name = "Claude Code";
             Accent = Color.FromArgb(217, 119, 87);
             IntervalSec = 20;
+            LoadAccount();
         }
 
         public override ServiceStatus Fetch()
@@ -388,40 +394,27 @@ namespace AIUsageTracker
             {
                 RefreshUtilIfChanged();
                 RefreshSnapshotIfChanged();
-                s.Badge = plan ?? snapModel;
+                s.Badge = plan ?? (IsCurrentAccount(snapCapturedAt) ? snapModel : null);
 
-                // 1) cachedUsageUtilization (Fable 등 모델별 한도 포함)
-                // 2) /usage 결과 overlay
-                // 3) statusLine 스냅샷 overlay (활성 세션에서 가장 최신)
+                // 같은 한도가 여러 출처에 있으면 더 최근 값을 쓴다:
+                //  cachedUsageUtilization (Fable 등 모델별 한도 포함), /usage 결과, statusLine 스냅샷
+                var sources = new List<KeyValuePair<DateTime, List<CachedWindow>>>();
+                AddSource(sources, utilCache, utilCapturedAt);
+                AddSource(sources, usageWindows, usageAt);
+                AddSource(sources, snapCache, snapCapturedAt);
+                sources.Sort((x, y) => x.Key.CompareTo(y.Key));
+
                 var rows = new List<CachedWindow>();
                 DateTime? latestAt = null;
-
-                if (utilCache != null)
+                foreach (var source in sources)
                 {
-                    rows.AddRange(utilCache);
-                    latestAt = utilCapturedAt;
-                }
-                if (usageWindows != null)
-                {
-                    foreach (var uw in usageWindows)
+                    foreach (var w in source.Value)
                     {
-                        int i = rows.FindIndex(r => r.Key == uw.Key);
-                        if (i >= 0) rows[i] = uw;
-                        else rows.Add(uw);
+                        int i = rows.FindIndex(r => r.Key == w.Key);
+                        if (i >= 0) rows[i] = w;
+                        else rows.Add(w);
                     }
-                    if (usageAt.HasValue && (!latestAt.HasValue || usageAt > latestAt))
-                        latestAt = usageAt;
-                }
-                if (snapCache != null)
-                {
-                    foreach (var sw in snapCache)
-                    {
-                        int i = rows.FindIndex(r => r.Key == sw.Key);
-                        if (i >= 0) rows[i] = sw;
-                        else rows.Add(sw);
-                    }
-                    if (snapCapturedAt.HasValue && (!latestAt.HasValue || snapCapturedAt > latestAt))
-                        latestAt = snapCapturedAt;
+                    latestAt = source.Key;
                 }
                 s.UpdatedAt = latestAt;
                 foreach (var w in rows) s.Windows.Add(w.ToWindow());
@@ -445,6 +438,60 @@ namespace AIUsageTracker
                 s.Error = L.F("기록 읽기 실패: {0}", ex.Message);
             }
             return s;
+        }
+
+        bool IsCurrentAccount(DateTime? capturedAt)
+        {
+            return capturedAt.HasValue && capturedAt.Value >= accountSince;
+        }
+
+        void AddSource(List<KeyValuePair<DateTime, List<CachedWindow>>> sources, List<CachedWindow> windows, DateTime? capturedAt)
+        {
+            if (windows != null && IsCurrentAccount(capturedAt))
+                sources.Add(new KeyValuePair<DateTime, List<CachedWindow>>(capturedAt.Value, windows));
+        }
+
+        static string AccountPath
+        {
+            get { return Path.Combine(Paths.DataDir, "claude_account.json"); }
+        }
+
+        void LoadAccount()
+        {
+            try
+            {
+                if (!File.Exists(AccountPath)) return;
+                var saved = Json.Parse(File.ReadAllText(AccountPath, Encoding.UTF8));
+                double? since = Json.Num(saved, "since");
+                if (!since.HasValue) return;
+                accountKey = Json.Str(saved, "key");
+                accountSince = Fmt.FromUnix(since.Value);
+            }
+            catch (Exception)
+            {
+                accountKey = null;   // 읽을 수 없으면 다음 조회에서 새 계정으로 보고 다시 기록한다
+            }
+        }
+
+        // 계정이나 플랜이 바뀌면 그 시각을 기록한다. 이메일·조직 ID는 해시로만 저장한다
+        void TrackAccount(object auth)
+        {
+            if (auth == null) return;
+            var parts = new List<string>();
+            foreach (var field in new[] { "authMethod", "orgId", "email", "subscriptionType", "planTier" })
+                parts.Add(Json.Str(auth, field) ?? "");
+            string key;
+            using (var sha = SHA256.Create())
+                key = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", parts)))).Replace("-", "");
+            if (key == accountKey) return;
+
+            long now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            accountKey = key;
+            accountSince = Fmt.FromUnix(now);
+            var saved = new Dictionary<string, object>();
+            saved["key"] = key;
+            saved["since"] = now;
+            Paths.WriteAtomic(AccountPath, Json.Stringify(saved, true));
         }
 
         void RunUsageCommand()
@@ -480,6 +527,7 @@ namespace AIUsageTracker
                     plan = null;
                     return;
                 }
+                TrackAccount(auth);
                 string subscription = Json.Str(auth, "subscriptionType");
                 string planTier = Json.Str(auth, "planTier");
                 plan = Fmt.PlanName(subscription, planTier);
@@ -492,7 +540,8 @@ namespace AIUsageTracker
                     return;
                 }
 
-                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --output-format json --no-session-persistence", 10, out stderr));
+                // --safe-mode: 훅·플러그인·MCP를 불러오지 않아 빠르다 (기본 실행은 제한 시간을 넘기기도 한다)
+                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --safe-mode --output-format json --no-session-persistence", 10, out stderr));
                 if (root == null)
                 {
                     usageError = () => L.T("/usage 결과를 읽을 수 없음");
@@ -525,7 +574,6 @@ namespace AIUsageTracker
             }
             catch (TimeoutException)
             {
-                usageDisabled = true;
                 usageError = () => L.T("/usage 응답 시간 초과");
             }
             catch (Exception ex)
@@ -636,7 +684,7 @@ namespace AIUsageTracker
                     double? pct = Json.Num(fh, "utilization_precise");
                     if (pct.HasValue)
                         list.Add(new CachedWindow("five_hour", null, () => L.T("5시간"),
-                            Math.Round(pct.Value * 100), ParseIso(Json.Str(fh, "resets_at"))));
+                            Math.Round(pct.Value), ParseIso(Json.Str(fh, "resets_at"))));
                 }
 
                 var sd = Json.Obj(util, "seven_day");
@@ -645,7 +693,7 @@ namespace AIUsageTracker
                     double? pct = Json.Num(sd, "utilization_precise");
                     if (pct.HasValue)
                         list.Add(new CachedWindow("seven_day", null, () => L.T("주간"),
-                            Math.Round(pct.Value * 100), ParseIso(Json.Str(sd, "resets_at"))));
+                            Math.Round(pct.Value), ParseIso(Json.Str(sd, "resets_at"))));
                 }
 
                 var limitsArr = Json.Get(util, "limits") as object[];
@@ -664,7 +712,7 @@ namespace AIUsageTracker
                         string name = displayName;
                         list.Add(new CachedWindow("week:" + scopeKey, null,
                             () => L.F("주간 {0}", name),
-                            Math.Round(pct.Value * 100), ParseIso(Json.Str(obj, "resets_at"))));
+                            Math.Round(pct.Value), ParseIso(Json.Str(obj, "resets_at"))));
                     }
                 }
                 return list.Count > 0 ? list : null;
