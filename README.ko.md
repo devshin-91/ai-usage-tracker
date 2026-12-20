@@ -78,11 +78,14 @@ CLI가 없는 서비스는 "CLI를 찾을 수 없음"만 표시되고, 나머지
 | 서비스 | 감지 방법 | 위젯 표시 | 로그인 명령 |
 |---|---|---|---|
 | Claude Code | `loggedIn: false` | **로그인 필요** + 링크 | `claude auth login` |
+| Claude Code | 로그인됐지만 플랜 정보가 없음 | **이 로그인으로는 한도를 볼 수 없음** + 링크 | `claude auth login` |
 | Codex | `account: null` | **로그인 필요** + 링크 | `codex login` |
 
 **클릭하여 로그인: …** 을 누르면 그 명령을 실행하는 터미널이 열립니다. 이후 10분 동안 15초마다 다시 확인하므로, 로그인이 끝나면 바로 한도가 표시됩니다.
 
 위젯이 보는 것은 **CLI**의 로그인입니다. Codex는 앱과 CLI가 로그인을 공유하지만, Claude 데스크톱 앱은 Claude Code와 로그인이 따로입니다.
+
+**계정이나 플랜을 바꿨다면:** 터미널에서 `claude auth login`으로 새 계정에 로그인하세요. `claude auth status --json`의 `subscriptionType`에 플랜이 나오면 한도를 볼 수 있습니다. 바꾸기 전 계정의 한도는 표시하지 않으므로, 새 값을 받을 때까지 비어 보일 수 있습니다.
 
 ## 상위 플랜
 

@@ -75,7 +75,7 @@ namespace AIUsageTracker
                     continue;
                 }
                 sb.Append("[" + s.Name + "]");
-                if (s.LoginCommand != null) sb.Append(" " + L.T("로그인 필요"));
+                if (s.LoginCommand != null && s.LoginNote == null) sb.Append(" " + L.T("로그인 필요"));
                 else
                 {
                     if (!string.IsNullOrEmpty(s.Badge)) sb.Append(" " + s.Badge);
@@ -93,6 +93,7 @@ namespace AIUsageTracker
                     sb.AppendLine((group != null ? "    " : "  ") + w.Label + "  " + (w.Percent.HasValue ? Math.Round(w.Percent.Value) + "%" : "–") + "  "
                         + (w.Note ?? (w.ResetsAt.HasValue ? Fmt.Until(w.ResetsAt.Value) : "")));
                 }
+                if (s.LoginNote != null) sb.AppendLine("  " + s.LoginNote);
                 if (s.LoginCommand != null) sb.AppendLine("  " + L.F("로그인: 터미널에서 {0} 실행", s.LoginCommand));
                 foreach (var line in s.Lines) sb.AppendLine("  " + line);
                 if (s.Error != null) sb.AppendLine("  ! " + s.Error);

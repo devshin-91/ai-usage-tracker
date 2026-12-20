@@ -345,6 +345,7 @@ namespace AIUsageTracker
         DateTime? usageAt;
         Func<string> usageError;
         bool needsLogin;
+        bool noPlanLogin;   // 로그인은 됐지만 플랜 정보와 한도를 주지 않는 로그인
         string plan;
 
         // ~/.claude.json cachedUsageUtilization 캐시 (Fable 등 모델별 한도)
@@ -418,7 +419,12 @@ namespace AIUsageTracker
                 }
                 s.UpdatedAt = latestAt;
                 foreach (var w in rows) s.Windows.Add(w.ToWindow());
-                if (usageError != null && !usageDisabled) s.Lines.Add(L.F("한도 %: {0}", usageError()));
+                if (noPlanLogin && rows.Count == 0)
+                {
+                    s.NeedLogin("claude auth login", cliExe, cliIsScript, "auth login");
+                    s.LoginNote = L.T("이 로그인으로는 한도를 볼 수 없음");
+                }
+                else if (usageError != null && !usageDisabled) s.Lines.Add(L.F("한도 %: {0}", usageError()));
                 if (subscriber)
                 {
                     s.WebLinkText = L.T("사용 크레딧 확인 (claude.ai)");
@@ -503,6 +509,7 @@ namespace AIUsageTracker
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"npm\claude.cmd"),
             }, out isScript);
             needsLogin = false;
+            noPlanLogin = false;
             cliExe = exe;
             cliIsScript = isScript;
             if (exe == null)
@@ -565,6 +572,7 @@ namespace AIUsageTracker
                 if (windows.Count == 0)
                 {
                     usageWindows = null;
+                    noPlanLogin = string.IsNullOrEmpty(subscription);
                     usageError = () => L.T("구독 한도 정보 없음");
                     return;
                 }

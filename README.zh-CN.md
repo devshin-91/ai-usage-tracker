@@ -78,11 +78,14 @@
 | 服务 | 检测方式 | 显示 | 登录命令 |
 |---|---|---|---|
 | Claude Code | `loggedIn: false` | **需要登录** + 链接 | `claude auth login` |
+| Claude Code | 已登录，但没有套餐信息 | **此登录方式无法显示限额** + 链接 | `claude auth login` |
 | Codex | `account: null` | **需要登录** + 链接 | `codex login` |
 
 点击 **点击登录: …** 会打开一个运行该命令的终端。之后 10 分钟内每 15 秒重新检查一次，登录完成后会立即显示限额。
 
 小组件检查的是 **CLI** 的登录状态。Codex 的应用和 CLI 共享登录，而 Claude 桌面应用与 Claude Code 是分开登录的。
+
+**如果更换了账号或套餐：** 请在终端运行 `claude auth login` 并登录新账号。如果 `claude auth status --json` 的 `subscriptionType` 中显示了套餐，就可以查看限额。更换前账号的限额不会显示，因此在获取到新数值之前可能显示为空。
 
 ## 高级套餐
 

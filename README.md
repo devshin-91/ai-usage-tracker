@@ -78,11 +78,14 @@ Safety guard: if a CLI ever treats `/usage` as a prompt instead of a local comma
 | Service | Detected by | Widget shows | Sign in with |
 |---|---|---|---|
 | Claude Code | `loggedIn: false` | **Sign-in needed** + link | `claude auth login` |
+| Claude Code | Signed in, but no plan information | **This login can't show plan limits** + link | `claude auth login` |
 | Codex | `account: null` | **Sign-in needed** + link | `codex login` |
 
 Click **Click to sign in: …** to open a terminal running that command. After clicking, the widget re-checks every 15 s for 10 minutes and shows limits as soon as you are signed in.
 
 The widget checks the **CLI** login. Codex shares its login between the app and CLI; the Claude desktop app has a separate login from Claude Code.
+
+**Switched accounts or plans?** Run `claude auth login` in a terminal and sign in with the new account. If `claude auth status --json` shows your plan under `subscriptionType`, limits can be displayed. Limits from the previous account are not shown, so the section may look empty until new values arrive.
 
 ## Higher-tier plans
 

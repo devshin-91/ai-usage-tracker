@@ -353,13 +353,13 @@ namespace AIUsageTracker
 
                 var right = new List<string>();
                 if (s == null) right.Add(p.Busy ? L.T("불러오는 중…") : "");
-                else if (s.LoginCommand != null) right.Add(L.T("로그인 필요"));
+                else if (s.LoginCommand != null && s.LoginNote == null) right.Add(L.T("로그인 필요"));
                 else
                 {
                     if (!string.IsNullOrEmpty(s.Badge)) right.Add(s.Badge);
                     if (s.UpdatedAt.HasValue) right.Add(Fmt.Ago(s.UpdatedAt.Value));
                 }
-                DrawText(g, string.Join(" · ", right), smallFont, s != null && s.LoginCommand != null ? Warn : Dim,
+                DrawText(g, string.Join(" · ", right), smallFont, s != null && s.LoginCommand != null && s.LoginNote == null ? Warn : Dim,
                     new Rectangle(w / 2, y, w / 2 - pad, row), TextFormatFlags.Right);
             }
             y += row;
@@ -408,6 +408,11 @@ namespace AIUsageTracker
             }
 
             int textH = S(18);
+            if (s.LoginNote != null)
+            {
+                if (g != null) DrawText(g, s.LoginNote, smallFont, Dim, new Rectangle(pad, y, w - 2 * pad, textH), TextFormatFlags.Left);
+                y += textH;
+            }
             if (s.LoginCommand != null)
             {
                 // CLI 경로를 알면 클릭해서 공식 로그인 명령을 터미널로 연다

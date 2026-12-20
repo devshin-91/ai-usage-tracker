@@ -101,6 +101,7 @@ namespace AIUsageTracker
             Add("오늘 대화 {0}개", "{0} conversations today", "今日の会話 {0} 件", "今日对话 {0} 个");
             Add(" · 마지막 활동 {0}", " · last active {0}", " · 最終アクティビティ {0}", " · 最近活动 {0}");
             Add("로그인 필요", "Sign-in needed", "ログインが必要", "需要登录");
+            Add("이 로그인으로는 한도를 볼 수 없음", "This login can't show plan limits", "このログインでは上限を表示できません", "此登录方式无法显示限额");
             Add("클릭하여 로그인: {0}", "Click to sign in: {0}", "クリックしてログイン: {0}", "点击登录: {0}");
             Add("사용 크레딧 확인 (claude.ai)", "Check usage credits (claude.ai)", "使用クレジットを確認 (claude.ai)", "查看使用积分 (claude.ai)");
             Add("페이지를 열 수 없음: {0}", "Can't open the page: {0}", "ページを開けません: {0}", "无法打开页面: {0}");
