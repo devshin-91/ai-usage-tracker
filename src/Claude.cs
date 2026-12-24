@@ -113,6 +113,20 @@ namespace AIUsageTracker
             get { return Path.Combine(Paths.DataDir, "previous_statusline.json"); }
         }
 
+        // 다른 폴더의 exe로 연결했으면 원래 값은 그 exe 옆 data 폴더에 있다
+        static string FindPrevious(IDictionary<string, object> root)
+        {
+            if (File.Exists(PreviousPath)) return PreviousPath;
+            var parts = (Json.Str(root, "statusLine", "command") ?? "").Split('"');
+            if (parts.Length < 3) return null;
+            try
+            {
+                string path = Path.Combine(Path.GetDirectoryName(parts[1]), "data", "previous_statusline.json");
+                return File.Exists(path) ? path : null;
+            }
+            catch (ArgumentException) { return null; }
+        }
+
         public static string OurCommand
         {
             get { return "\"" + Paths.ExePath.Replace('\\', '/') + "\" --statusline"; }
@@ -163,6 +177,11 @@ namespace AIUsageTracker
                 File.WriteAllText(PreviousPath, Json.Stringify(root["statusLine"], true), new UTF8Encoding(false));
             }
             else if (state == StatusLineState.NotInstalled) File.Delete(PreviousPath);   // 예전 연결 때 남은 값은 복원하지 않는다
+            else if (state == StatusLineState.OtherPath)
+            {
+                string found = FindPrevious(root);
+                if (found != null && found != PreviousPath) File.Copy(found, PreviousPath);
+            }
             var entry = new Dictionary<string, object>();
             entry["type"] = "command";
             entry["command"] = OurCommand;
@@ -177,7 +196,8 @@ namespace AIUsageTracker
             var state = Check();
             if (state != StatusLineState.Installed && state != StatusLineState.OtherPath) return;
             object previous = null;
-            if (File.Exists(PreviousPath)) previous = Json.Parse(File.ReadAllText(PreviousPath, Encoding.UTF8));
+            string found = FindPrevious(root);
+            if (found != null) previous = Json.Parse(File.ReadAllText(found, Encoding.UTF8));
             if (previous != null) root["statusLine"] = previous;
             else root.Remove("statusLine");
             Save(root);
