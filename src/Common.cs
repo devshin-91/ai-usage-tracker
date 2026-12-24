@@ -548,7 +548,7 @@ namespace AIUsageTracker
 
         public static string Until(DateTime when)
         {
-            var d = when - DateTime.Now;
+            var d = when.ToUniversalTime() - DateTime.UtcNow;   // 서머타임이 바뀌어도 실제 남은 시간을 쓴다
             if (d.TotalSeconds <= 0) return L.T("곧 리셋");
             if (d.TotalMinutes < 60) return L.F("{0}분", Math.Max(1, (int)d.TotalMinutes));
             if (d.TotalHours < 24) return L.F("{0}시간 {1}분", (int)d.TotalHours, d.Minutes);
