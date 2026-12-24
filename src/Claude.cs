@@ -605,7 +605,7 @@ namespace AIUsageTracker
                 if (name.Equals("all models", StringComparison.OrdinalIgnoreCase))
                     return new CachedWindow("seven_day", null, () => L.T("주간"), pct, resets);
                 name = Regex.Replace(name, @"\s+only$", "", RegexOptions.IgnoreCase);
-                return new CachedWindow("week:" + name, null, () => L.F("주간 {0}", name), pct, resets);
+                return new CachedWindow("week:" + name.ToLowerInvariant(), null, () => L.F("주간 {0}", name), pct, resets);
             }
             return new CachedWindow("other:" + title, null, () => title, pct, resets);
         }
@@ -718,9 +718,8 @@ namespace AIUsageTracker
                         if (string.IsNullOrEmpty(displayName)) continue;
                         double? pct = Json.Num(obj, "percent_precise");
                         if (!pct.HasValue) continue;
-                        string scopeKey = Json.Str(obj, "scope_key") ?? displayName.ToLowerInvariant();
                         string name = displayName;
-                        list.Add(new CachedWindow("week:" + scopeKey, null,
+                        list.Add(new CachedWindow("week:" + name.ToLowerInvariant(), null,   // Row()와 같은 키
                             () => L.F("주간 {0}", name),
                             Math.Round(pct.Value), ParseIso(Json.Str(obj, "resets_at"))));
                     }
