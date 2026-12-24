@@ -434,6 +434,21 @@ namespace AIUsageTracker
             }
         }
 
+        // CLAUDE_CONFIG_DIR을 쓰면 .claude.json도 그 폴더에 있다. 없으면 홈 폴더의 파일을 본다
+        public static string ClaudeJson
+        {
+            get
+            {
+                string env = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+                if (!string.IsNullOrEmpty(env))
+                {
+                    string path = Path.Combine(env, ".claude.json");
+                    if (File.Exists(path)) return path;
+                }
+                return Path.Combine(Home, ".claude.json");
+            }
+        }
+
         public static string ClaudeSnapshot
         {
             get { return Path.Combine(DataDir, "claude_status.json"); }

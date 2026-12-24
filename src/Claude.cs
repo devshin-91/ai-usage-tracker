@@ -665,7 +665,7 @@ namespace AIUsageTracker
             DateTime written;
             try
             {
-                string path = Path.Combine(Paths.Home, ".claude.json");
+                string path = Paths.ClaudeJson;
                 var fi = new FileInfo(path);
                 if (!fi.Exists) return;
                 if (fi.LastWriteTimeUtc == utilFileTime) return;
@@ -700,7 +700,7 @@ namespace AIUsageTracker
             ok = true;
             try
             {
-                string path = Path.Combine(Paths.Home, ".claude.json");
+                string path = Paths.ClaudeJson;
                 if (!File.Exists(path)) return null;
                 var root = Json.Parse(File.ReadAllText(path, Encoding.UTF8));
                 if (root == null) return null;
