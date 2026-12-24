@@ -65,6 +65,22 @@ namespace AIUsageTracker
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        ComboBox languageCombo;
+
+        // 목록이 열려 있는 동안 화살표로 지나가는 항목은 적용하지 않고, 목록이 닫힐 때 적용한다
+        static void OnPicked(ComboBox combo, Action apply)
+        {
+            int applied = combo.SelectedIndex;
+            Action check = () =>
+            {
+                if (combo.SelectedIndex == applied) return;
+                applied = combo.SelectedIndex;
+                apply();
+            };
+            combo.SelectedIndexChanged += delegate { if (!combo.DroppedDown) check(); };
+            combo.DropDownClosed += delegate { check(); };
+        }
+
         // 언어가 바뀌면 문구를 다시 그리기 위해 컨트롤을 통째로 다시 만든다
         void Build()
         {
@@ -79,12 +95,13 @@ namespace AIUsageTracker
             y = Section(L.T("일반"), y);
 
             var lang = AddCombo(L.T("언어"), L.Names, Math.Max(0, Array.IndexOf(L.Codes, L.Lang)), ref y, pad, fieldX, fieldW);
-            lang.SelectedIndexChanged += delegate
+            languageCombo = lang;
+            OnPicked(lang, () =>
             {
                 settings.Set("Lang", L.Codes[lang.SelectedIndex]);
                 Apply();
-                BeginInvoke(new Action(Build));
-            };
+                BeginInvoke(new Action(() => { Build(); languageCombo.Focus(); }));
+            });
 
             int current = settings.GetInt("LimitIntervalMin", 5);
             var intervalNames = new string[Intervals.Length];
@@ -95,11 +112,11 @@ namespace AIUsageTracker
                 if (Intervals[i] == current) intervalIndex = i;
             }
             var interval = AddCombo(L.T("한도 조회 간격"), intervalNames, intervalIndex, ref y, pad, fieldX, fieldW);
-            interval.SelectedIndexChanged += delegate
+            OnPicked(interval, () =>
             {
                 settings.Set("LimitIntervalMin", Intervals[interval.SelectedIndex]);
                 Apply();
-            };
+            });
 
             int opacityNow = settings.GetInt("Opacity", 100);
             var opacityNames = new string[Opacities.Length];
@@ -110,11 +127,11 @@ namespace AIUsageTracker
                 if (Opacities[i] == opacityNow) opacityIndex = i;
             }
             var opacity = AddCombo(L.T("불투명도"), opacityNames, opacityIndex, ref y, pad, fieldX, fieldW);
-            opacity.SelectedIndexChanged += delegate
+            OnPicked(opacity, () =>
             {
                 settings.Set("Opacity", Opacities[opacity.SelectedIndex]);
                 Apply();
-            };
+            });
 
             var topMost = AddCheck(L.T("항상 위에 표시"), settings.GetBool("TopMost", true), ref y, pad);
             topMost.CheckedChanged += delegate

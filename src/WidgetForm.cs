@@ -112,8 +112,9 @@ namespace AIUsageTracker
                 }
             }
 
-            if (IsHandleCreated) ApplyTopMost(settings.GetBool("TopMost", true));
-            else TopMost = settings.GetBool("TopMost", true);
+            bool top = settings.GetBool("TopMost", true);
+            if (!IsHandleCreated) TopMost = top;
+            else if (TopMost != top) ApplyTopMost(top);
             Opacity = settings.GetInt("Opacity", 100) / 100.0;
 
             BuildMenu();
