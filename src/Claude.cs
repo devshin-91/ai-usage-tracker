@@ -641,16 +641,23 @@ namespace AIUsageTracker
 
         void RefreshUtilIfChanged()
         {
+            DateTime written;
             try
             {
                 string path = Path.Combine(Paths.Home, ".claude.json");
                 var fi = new FileInfo(path);
                 if (!fi.Exists) return;
                 if (fi.LastWriteTimeUtc == utilFileTime) return;
-                utilFileTime = fi.LastWriteTimeUtc;
+                written = fi.LastWriteTimeUtc;
             }
             catch { return; }
-            utilCache = ReadCachedUtilization(out utilCapturedAt);
+            DateTime? capturedAt;
+            bool ok;
+            var list = ReadCachedUtilization(out capturedAt, out ok);
+            if (!ok) return;   // 다른 프로세스가 쓰는 중일 수 있다. 이전 값을 두고 다음 조회 때 다시 읽는다
+            utilFileTime = written;
+            utilCache = list;
+            utilCapturedAt = capturedAt;
         }
 
         void RefreshSnapshotIfChanged()
@@ -666,9 +673,10 @@ namespace AIUsageTracker
             snapCache = ReadSnapshot(out snapCapturedAt, out snapModel);
         }
 
-        static List<CachedWindow> ReadCachedUtilization(out DateTime? fetchedAt)
+        static List<CachedWindow> ReadCachedUtilization(out DateTime? fetchedAt, out bool ok)
         {
             fetchedAt = null;
+            ok = true;
             try
             {
                 string path = Path.Combine(Paths.Home, ".claude.json");
@@ -726,7 +734,11 @@ namespace AIUsageTracker
                 }
                 return list.Count > 0 ? list : null;
             }
-            catch { return null; }
+            catch
+            {
+                ok = false;
+                return null;
+            }
         }
 
         static DateTime? ParseIso(string s)
