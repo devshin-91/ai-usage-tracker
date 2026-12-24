@@ -337,7 +337,7 @@ namespace AIUsageTracker
                     KillTree(p);
                     throw new TimeoutException();
                 }
-                stdout.Wait(5000);
+                if (!stdout.Wait(5000)) throw new TimeoutException();   // CLI가 남긴 자식 프로세스가 출력을 잡고 있는 경우
                 errors.Wait(5000);
                 stderr = errors.IsCompleted ? errors.Result : "";
                 return stdout.Result;
