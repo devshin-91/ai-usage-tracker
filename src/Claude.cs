@@ -406,6 +406,7 @@ namespace AIUsageTracker
         {
             bool force = ForceRefresh || LoginWatchUntil > DateTime.Now;   // 로그인을 기다리는 동안은 조회 간격과 관계없이 확인한다
             ForceRefresh = false;
+            if (force) snapFileTime = DateTime.MinValue;   // 연동을 해제했으면 스냅샷 값을 버린다
 
             var s = NewStatus();
             if (LimitIntervalSec > 0 && !usageDisabled && (force || (DateTime.Now - usageLastRun).TotalSeconds >= LimitIntervalSec))
