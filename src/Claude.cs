@@ -143,7 +143,9 @@ namespace AIUsageTracker
         static void Save(IDictionary<string, object> root)
         {
             Directory.CreateDirectory(Paths.ClaudeConfigDir);
-            if (File.Exists(SettingsPath)) File.Copy(SettingsPath, SettingsPath + ".aiusagetracker.bak", true);
+            string backup = SettingsPath + ".aiusagetracker.bak";
+            if (File.Exists(backup)) File.SetAttributes(backup, FileAttributes.Normal);   // 읽기 전용까지 복사된 백업은 덮어쓸 수 없다
+            if (File.Exists(SettingsPath)) File.Copy(SettingsPath, backup, true);
             Paths.WriteAtomic(SettingsPath, Json.Stringify(root, true) + "\n");
         }
 
