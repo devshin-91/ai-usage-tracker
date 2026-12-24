@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -635,6 +636,11 @@ namespace AIUsageTracker
             return new CachedWindow("other:" + title, null, () => title, pct, resets);
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct SystemTime { public short Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milliseconds; }
+
+        [DllImport("kernel32.dll")] static extern void GetLocalTime(out SystemTime time);
+
         static DateTime? ParseReset(string text)
         {
             if (string.IsNullOrEmpty(text)) return null;
@@ -650,20 +656,25 @@ namespace AIUsageTracker
             DateTime dt;
             if (!DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture,
                     DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeLocal, out dt)) return null;
+            // .NET은 시작할 때의 시간대를 계속 쓰지만 CLI는 지금 시간대로 출력한다. 실제 시계로 비교한 뒤 차이를 뺀다
+            SystemTime st;
+            GetLocalTime(out st);
+            var now = new DateTime(st.Year, st.Month, st.Day, st.Hour, st.Minute, st.Second, DateTimeKind.Local);
+            var shift = TimeSpan.FromMinutes(Math.Round((now - DateTime.Now).TotalMinutes));
             bool hasDate = Regex.IsMatch(text, @"^[A-Za-z]{3}");
             bool hasYear = Regex.IsMatch(text, @"\d{4}");
             if (!hasDate)
             {
-                dt = DateTime.Today + dt.TimeOfDay;
+                dt = now.Date + dt.TimeOfDay;
                 // 분 단위로 오는 시각이라 막 지난 리셋은 내일로 넘기지 않는다
-                if (dt < DateTime.Now.AddMinutes(-2)) dt = dt.AddDays(1);
-                else if (dt > DateTime.Now.AddDays(1).AddMinutes(-2)) dt = dt.AddDays(-1);
+                if (dt < now.AddMinutes(-2)) dt = dt.AddDays(1);
+                else if (dt > now.AddDays(1).AddMinutes(-2)) dt = dt.AddDays(-1);
             }
-            else if (!hasYear && dt < DateTime.Now.AddDays(-1))
+            else if (!hasYear && dt < now.AddDays(-1))
             {
                 dt = dt.AddYears(1);
             }
-            return dt;
+            return dt - shift;
         }
 
         void RefreshUtilIfChanged()
