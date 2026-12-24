@@ -128,6 +128,7 @@ namespace AIUsageTracker
                 "Connected. Limits now update live while you use Claude Code in a terminal.\n(settings.json backup: settings.json.aiusagetracker.bak)",
                 "連携しました。ターミナルで Claude Code を使うと上限がリアルタイムで更新されます。\n(settings.json のバックアップ: settings.json.aiusagetracker.bak)",
                 "已连接。在终端使用 Claude Code 时限额会实时更新。\n(settings.json 备份: settings.json.aiusagetracker.bak)");
+            Add("settings.json 형식을 읽을 수 없습니다.", "Couldn't read settings.json.", "settings.json の形式を読み取れません。", "无法读取 settings.json 的格式。");
             Add("등록 실패: {0}", "Setup failed: {0}", "連携に失敗: {0}", "连接失败: {0}");
 
             // 설정 창

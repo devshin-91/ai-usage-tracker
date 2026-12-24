@@ -137,7 +137,7 @@ namespace AIUsageTracker
         {
             if (!File.Exists(SettingsPath)) return new Dictionary<string, object>();
             var root = Json.Parse(File.ReadAllText(SettingsPath, Encoding.UTF8)) as IDictionary<string, object>;
-            if (root == null) throw new InvalidDataException("settings.json 형식을 읽을 수 없습니다.");
+            if (root == null) throw new InvalidDataException(L.T("settings.json 형식을 읽을 수 없습니다."));
             return root;
         }
 
