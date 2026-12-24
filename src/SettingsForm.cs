@@ -56,7 +56,8 @@ namespace AIUsageTracker
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.Escape)
+            var combo = ActiveControl as ComboBox;
+            if (keyData == Keys.Escape && (combo == null || !combo.DroppedDown))
             {
                 Close();
                 return true;
