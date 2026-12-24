@@ -191,6 +191,7 @@ namespace AIUsageTracker
                 y = wa.Top + S(16);
             }
             Location = new Point(x, y);
+            homeTop = y;
         }
 
         void WaitForShowSignal()
@@ -269,9 +270,27 @@ namespace AIUsageTracker
             foreach (var p in providers)
                 if (p.Last != null) foreach (var w in p.Last.Windows) w.ClearIfReset();   // 조회한 뒤에 리셋된 한도
             int h = MeasureHeight();
-            if (ClientSize.Height != h) ClientSize = new Size(S(LogicalWidth), h);
+            if (ClientSize.Height != h) ChangeHeight(h);
             UpdateTrayText();
             Invalidate();
+        }
+
+        int homeTop;     // 사용자가 놓은 위치. 카드가 늘어 위로 옮겼다가 줄어들면 여기로 돌아온다
+        bool dragging;
+        Point dragStart;
+
+        void ChangeHeight(int h)
+        {
+            var wa = Screen.FromControl(this).WorkingArea;
+            ClientSize = new Size(S(LogicalWidth), h);
+            if (!dragging && !settings.GetBool("OverEdge", false)) Top = Math.Max(wa.Top, Math.Min(homeTop, wa.Bottom - Height));
+        }
+
+        protected override void OnResizeBegin(EventArgs e)
+        {
+            base.OnResizeBegin(e);
+            dragging = true;
+            dragStart = Location;
         }
 
         void UpdateTrayText()
@@ -582,6 +601,10 @@ namespace AIUsageTracker
         protected override void OnResizeEnd(EventArgs e)
         {
             base.OnResizeEnd(e);
+            dragging = false;
+            if (Location == dragStart) return;   // 옮기지 않고 누르기만 했다
+            homeTop = Top;
+            settings.Set("OverEdge", Bottom > Screen.FromControl(this).WorkingArea.Bottom);   // 일부러 화면 아래로 걸쳐 둔 위젯은 그대로 둔다
             settings.Set("X", Left);
             settings.Set("Y", Top);
             settings.Save();
