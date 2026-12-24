@@ -644,7 +644,7 @@ namespace AIUsageTracker
             {
                 "MMM d, h:mmtt", "MMM d, htt", "MMM d h:mmtt", "MMM d htt", "MMM d",
                 "MMMM d, h:mmtt", "MMMM d, htt", "MMMM d",
-                "MMM d, yyyy, h:mmtt", "MMM d, yyyy h:mmtt", "MMM d, yyyy",
+                "MMM d, yyyy, h:mmtt", "MMM d, yyyy h:mmtt", "MMM d, yyyy, htt", "MMM d, yyyy htt", "MMM d, yyyy",
                 "h:mmtt", "htt",
             };
             DateTime dt;
