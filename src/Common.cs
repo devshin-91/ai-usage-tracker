@@ -283,9 +283,9 @@ namespace AIUsageTracker
             foreach (var c in candidates)
                 if (File.Exists(c)) return c;
             string path = Environment.GetEnvironmentVariable("PATH") ?? "";
-            foreach (var ext in new[] { ".exe", ".cmd" })
+            foreach (var dir in path.Split(';'))
             {
-                foreach (var dir in path.Split(';'))
+                foreach (var ext in new[] { ".exe", ".cmd" })
                 {
                     try
                     {
