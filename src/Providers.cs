@@ -78,6 +78,13 @@ namespace AIUsageTracker
                     return s;
                 }
 
+                if (string.Equals(Json.Str(account, "result", "account", "type"), "apiKey", StringComparison.OrdinalIgnoreCase))
+                {
+                    input.Close();
+                    s.Lines.Add(L.T("API 키 사용 중: 구독 한도 없음"));
+                    return s;
+                }
+
                 input.WriteLine("{\"id\":3,\"method\":\"account/rateLimits/read\"}");
                 var resp = WaitFor(p, 3, deadline);
                 input.Close();
