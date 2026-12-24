@@ -106,8 +106,8 @@ namespace AIUsageTracker
                 if (p is CodexProvider)
                 {
                     p.IntervalSec = Provider.LimitIntervalSec;
-                    var due = DateTime.Now.AddSeconds(p.IntervalSec);
-                    if (p.NextDue > due) p.NextDue = due;
+                    var due = NextCheck(p);
+                    if (p.IntervalSec <= 0 || p.NextDue > due) p.NextDue = due;
                 }
             }
 
@@ -119,7 +119,7 @@ namespace AIUsageTracker
             if (oldLang != L.Lang && IsHandleCreated)
             {
                 // 카드 문구를 새 언어로 다시 만든다. 느린 한도 조회(CLI)는 다시 돌리지 않고 저장된 값을 쓴다.
-                foreach (var p in providers) p.NextDue = DateTime.MinValue;
+                foreach (var p in providers) if (p.IntervalSec > 0) p.NextDue = DateTime.MinValue;
                 Tick();
                 UpdateLayoutAndPaint();
             }
@@ -211,6 +211,12 @@ namespace AIUsageTracker
             if (TopMost && Visible && !IsActuallyTopMost) ApplyTopMost(true);
         }
 
+        // 간격이 '끄기'(0)면 자동으로 조회하지 않는다. 수동 새로고침은 ForceRefresh로 동작한다
+        static DateTime NextCheck(Provider p)
+        {
+            return p.IntervalSec > 0 ? DateTime.Now.AddSeconds(p.IntervalSec) : DateTime.MaxValue;
+        }
+
         void Start(Provider p)
         {
             p.Busy = true;
@@ -230,7 +236,7 @@ namespace AIUsageTracker
                     BeginInvoke(new Action(() =>
                     {
                         p.Last = result;
-                        p.NextDue = DateTime.Now.AddSeconds(p.IntervalSec);
+                        p.NextDue = NextCheck(p);
                         if (p.LoginWatchUntil > DateTime.Now)
                         {
                             if (result.LoginCommand == null) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
