@@ -638,11 +638,12 @@ namespace AIUsageTracker
 
         void ShowWidget()
         {
-            if (Visible) return;
-            Show();
-            ApplyTopMost(TopMost);
+            bool hidden = !Visible, top = TopMost;
+            if (hidden) Show();
+            ApplyTopMost(true);   // 다른 창에 가려져 있어도 맨 앞으로 가져온다
+            if (!top) TopMost = false;
             Activate();
-            RefreshAll();
+            if (hidden) RefreshAll();
         }
 
         void HideToTray()
