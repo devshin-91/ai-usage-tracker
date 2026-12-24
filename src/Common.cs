@@ -103,6 +103,8 @@ namespace AIUsageTracker
         public volatile bool ForceRefresh;   // 수동 새로고침: 느린 CLI 조회도 바로 다시 실행
         public bool Enabled = true;
         public ServiceStatus Last;
+        public virtual bool HasSavedResult { get { return false; } }          // CLI를 다시 실행하지 않고 카드를 만들 수 있는지
+        public virtual DateTime CheckedAt { get { return DateTime.UtcNow; } }   // 카드 값을 조회한 시각(UTC). 다음 조회는 이때부터 센다
         public DateTime LoginWatchUntil = DateTime.MinValue;   // 로그인 창을 연 뒤 이 시각(UTC)까지 자주 다시 확인
 
         // 설정의 '한도 조회 간격'. CLI를 실행하는 조회는 모두 이 간격을 따른다

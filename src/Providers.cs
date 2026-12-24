@@ -33,10 +33,24 @@ namespace AIUsageTracker
                 }
         }
 
+        IDictionary<string, object> lastResult;   // 마지막으로 성공한 조회. 언어만 바뀌면 이 값으로 카드를 다시 만든다
+        DateTime lastResultAt;
+
+        public override bool HasSavedResult { get { return lastResult != null; } }
+        public override DateTime CheckedAt { get { return lastResult != null ? lastResultAt : DateTime.UtcNow; } }
+
         public override ServiceStatus Fetch()
         {
             var s = NewStatus();
+            bool force = ForceRefresh || LoginWatchUntil > DateTime.UtcNow;
             ForceRefresh = false;
+            if (!force && lastResult != null && (IntervalSec <= 0 || (DateTime.UtcNow - lastResultAt).TotalSeconds < IntervalSec))
+            {
+                Parse(s, lastResult);
+                s.UpdatedAt = lastResultAt.ToLocalTime();
+                return s;
+            }
+            lastResult = null;
             bool isScript;
             string exe = Cli.Find("codex", NpmCandidates(), out isScript);
             if (exe == null)
@@ -96,8 +110,11 @@ namespace AIUsageTracker
                     else s.Error = msg;
                     return s;
                 }
-                Parse(s, Json.Obj(resp, "result"));
+                var result = Json.Obj(resp, "result");
+                Parse(s, result);
                 s.UpdatedAt = DateTime.Now;
+                lastResult = result;
+                lastResultAt = DateTime.UtcNow;
             }
             catch (TimeoutException)
             {

@@ -120,7 +120,7 @@ namespace AIUsageTracker
             if (oldLang != L.Lang && IsHandleCreated)
             {
                 // 카드 문구를 새 언어로 다시 만든다. 느린 한도 조회(CLI)는 다시 돌리지 않고 저장된 값을 쓴다.
-                foreach (var p in providers) if (p.IntervalSec > 0) p.NextDue = DateTime.MinValue;
+                foreach (var p in providers) if (p.IntervalSec > 0 || p.HasSavedResult) p.NextDue = DateTime.MinValue;
                 Tick();
                 UpdateLayoutAndPaint();
             }
@@ -237,7 +237,7 @@ namespace AIUsageTracker
                     BeginInvoke(new Action(() =>
                     {
                         p.Last = result;
-                        p.NextDue = NextCheck(p);
+                        p.NextDue = p.IntervalSec > 0 ? p.CheckedAt.AddSeconds(p.IntervalSec) : DateTime.MaxValue;
                         if (p.LoginWatchUntil > DateTime.UtcNow)
                         {
                             if (result.LoginCommand == null && result.Error == null) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
