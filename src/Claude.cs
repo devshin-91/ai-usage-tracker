@@ -316,6 +316,7 @@ namespace AIUsageTracker
             if (id != ":" && records.TryGetValue(id, out old))
             {
                 if (rec.Output <= old.Output && rec.Input + rec.CacheCreate + rec.CacheRead <= old.Input + old.CacheCreate + old.CacheRead) return;
+                rec.Day = old.Day;   // 자정을 넘긴 응답도 처음 기록된 날에 둔다. 요청 수와 토큰이 갈라지지 않게
                 Add(old, -1);
                 Add(rec, 0);
                 records[id] = rec;
