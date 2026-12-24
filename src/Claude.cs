@@ -535,12 +535,12 @@ namespace AIUsageTracker
                 Path.Combine(Paths.Home, @".local\bin\claude.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"npm\claude.cmd"),
             }, out isScript);
-            noPlanLogin = false;
             cliExe = exe;
             cliIsScript = isScript;
             if (exe == null)
             {
                 needsLogin = false;
+                noPlanLogin = false;
                 usageWindows = null;
                 subscriber = false;
                 usageError = () => L.F("{0} CLI를 찾을 수 없음", "claude");
@@ -556,6 +556,7 @@ namespace AIUsageTracker
                 if (loggedIn is bool && !(bool)loggedIn)
                 {
                     needsLogin = true;
+                    noPlanLogin = false;
                     usageWindows = null;
                     usageError = null;
                     plan = null;
@@ -568,8 +569,10 @@ namespace AIUsageTracker
                 plan = Fmt.PlanName(subscription, planTier);
                 string method = Json.Str(auth, "authMethod") ?? "";
                 subscriber = !string.IsNullOrEmpty(subscription) && method.IndexOf("api", StringComparison.OrdinalIgnoreCase) < 0;
+                if (!string.IsNullOrEmpty(subscription)) noPlanLogin = false;
                 if (method.IndexOf("api", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
+                    noPlanLogin = false;
                     usageWindows = null;
                     usageError = () => L.T("API 키 사용 중: 구독 한도 없음");
                     return;
@@ -605,6 +608,7 @@ namespace AIUsageTracker
                     return;
                 }
                 needsLogin = false;
+                noPlanLogin = false;
                 usageWindows = windows;
                 usageAt = DateTime.Now;
                 usageError = null;
