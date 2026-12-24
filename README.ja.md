@@ -118,6 +118,7 @@ Google の [Antigravity 追加利用規約](https://antigravity.google/terms)第
 ## トラブルシューティング
 
 ```powershell
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 .\AIUsageTracker.exe --diagnose | Out-String
 .\AIUsageTracker.exe --diagnose --lang ja | Out-String
 ```

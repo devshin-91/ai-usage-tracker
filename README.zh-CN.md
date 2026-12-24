@@ -118,6 +118,7 @@ Google 的 [Antigravity 附加条款](https://antigravity.google/terms)第 6 条
 ## 故障排查
 
 ```powershell
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 .\AIUsageTracker.exe --diagnose | Out-String
 .\AIUsageTracker.exe --diagnose --lang zh | Out-String
 ```

@@ -118,6 +118,7 @@ Google's [Antigravity Additional Terms](https://antigravity.google/terms) (Secti
 ## Troubleshooting
 
 ```powershell
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 .\AIUsageTracker.exe --diagnose | Out-String
 .\AIUsageTracker.exe --diagnose --lang en | Out-String
 ```

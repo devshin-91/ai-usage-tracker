@@ -118,6 +118,7 @@ Google의 [Antigravity 추가 약관](https://antigravity.google/terms) 6조는 
 ## 문제 해결
 
 ```powershell
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 .\AIUsageTracker.exe --diagnose | Out-String
 .\AIUsageTracker.exe --diagnose --lang en | Out-String
 ```
