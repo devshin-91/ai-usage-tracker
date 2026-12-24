@@ -72,6 +72,7 @@ namespace AIUsageTracker
             providers.Add(new AntigravityProvider());
 
             MigrateStartup();
+            RepairStartup();
             BuildTray();
             ApplyOptions();
 
@@ -698,6 +699,21 @@ namespace AIUsageTracker
                 {
                     if (key == null || key.GetValue(OldRunValue) == null) return;
                     key.DeleteValue(OldRunValue, false);
+                    key.SetValue(RunValue, "\"" + Paths.ExePath + "\"");
+                }
+            }
+            catch { }
+        }
+
+        // 폴더를 옮겨서 등록된 exe가 없어졌으면 현재 exe 경로로 고친다
+        static void RepairStartup()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                {
+                    string value = key == null ? null : key.GetValue(RunValue) as string;
+                    if (value == null || System.IO.File.Exists(value.Trim(' ', '"'))) return;
                     key.SetValue(RunValue, "\"" + Paths.ExePath + "\"");
                 }
             }
