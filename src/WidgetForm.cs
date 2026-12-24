@@ -15,6 +15,8 @@ namespace AIUsageTracker
     {
         const int LogicalWidth = 320;
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        // 작업 관리자에서 끈 항목은 여기에 같은 이름으로 표시된다 (첫 바이트가 홀수면 꺼짐)
+        const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
         const string RunValue = "AIUsageTracker";
         const string OldRunValue = "UsageWidget";   // 이전 이름
 
@@ -750,7 +752,12 @@ namespace AIUsageTracker
         public static bool IsStartupEnabled()
         {
             using (var key = Registry.CurrentUser.OpenSubKey(RunKey))
-                return key != null && key.GetValue(RunValue) != null;
+                if (key == null || key.GetValue(RunValue) == null) return false;
+            using (var key = Registry.CurrentUser.OpenSubKey(ApprovedKey))
+            {
+                var mark = key == null ? null : key.GetValue(RunValue) as byte[];
+                return mark == null || mark.Length == 0 || mark[0] % 2 == 0;
+            }
         }
 
         public static void SetStartup(bool enable)
@@ -760,6 +767,9 @@ namespace AIUsageTracker
                 if (enable) key.SetValue(RunValue, "\"" + Paths.ExePath + "\"");
                 else key.DeleteValue(RunValue, false);
             }
+            if (!enable) return;
+            using (var key = Registry.CurrentUser.OpenSubKey(ApprovedKey, true))
+                if (key != null) key.DeleteValue(RunValue, false);
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
