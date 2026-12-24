@@ -239,7 +239,7 @@ namespace AIUsageTracker
                         p.NextDue = NextCheck(p);
                         if (p.LoginWatchUntil > DateTime.Now)
                         {
-                            if (result.LoginCommand == null) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
+                            if (result.LoginCommand == null && result.Error == null) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
                             else p.NextDue = DateTime.Now.AddSeconds(15);
                         }
                         p.Busy = false;

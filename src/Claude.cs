@@ -508,12 +508,12 @@ namespace AIUsageTracker
                 Path.Combine(Paths.Home, @".local\bin\claude.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"npm\claude.cmd"),
             }, out isScript);
-            needsLogin = false;
             noPlanLogin = false;
             cliExe = exe;
             cliIsScript = isScript;
             if (exe == null)
             {
+                needsLogin = false;
                 usageWindows = null;
                 subscriber = false;
                 usageError = () => L.F("{0} CLI를 찾을 수 없음", "claude");
@@ -534,6 +534,7 @@ namespace AIUsageTracker
                     plan = null;
                     return;
                 }
+                if (auth != null) needsLogin = false;   // 응답을 못 읽었으면 로그인 여부를 바꾸지 않는다
                 TrackAccount(auth);
                 string subscription = Json.Str(auth, "subscriptionType");
                 string planTier = Json.Str(auth, "planTier");
@@ -576,6 +577,7 @@ namespace AIUsageTracker
                     usageError = () => L.T("구독 한도 정보 없음");
                     return;
                 }
+                needsLogin = false;
                 usageWindows = windows;
                 usageAt = DateTime.Now;
                 usageError = null;
