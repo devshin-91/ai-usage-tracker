@@ -377,7 +377,7 @@ namespace AIUsageTracker
 
         public override ServiceStatus Fetch()
         {
-            bool force = ForceRefresh;
+            bool force = ForceRefresh || LoginWatchUntil > DateTime.Now;   // 로그인을 기다리는 동안은 조회 간격과 관계없이 확인한다
             ForceRefresh = false;
 
             var s = NewStatus();

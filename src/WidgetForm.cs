@@ -240,11 +240,7 @@ namespace AIUsageTracker
                         if (p.LoginWatchUntil > DateTime.Now)
                         {
                             if (result.LoginCommand == null) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
-                            else
-                            {
-                                p.NextDue = DateTime.Now.AddSeconds(15);
-                                p.ForceRefresh = true;
-                            }
+                            else p.NextDue = DateTime.Now.AddSeconds(15);
                         }
                         p.Busy = false;
                         UpdateLayoutAndPaint();
