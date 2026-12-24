@@ -551,6 +551,8 @@ namespace AIUsageTracker
                 Process.Start(psi);
                 // 로그인이 끝나면 바로 보이도록 10분 동안 15초마다 다시 확인한다
                 p.LoginWatchUntil = DateTime.Now.AddMinutes(10);
+                var due = DateTime.Now.AddSeconds(15);
+                if (p.NextDue > due) p.NextDue = due;
             }
             catch (Exception ex)
             {
