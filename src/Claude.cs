@@ -162,6 +162,7 @@ namespace AIUsageTracker
                 if (!force) return "foreign";
                 File.WriteAllText(PreviousPath, Json.Stringify(root["statusLine"], true), new UTF8Encoding(false));
             }
+            else if (state == StatusLineState.NotInstalled) File.Delete(PreviousPath);   // 예전 연결 때 남은 값은 복원하지 않는다
             var entry = new Dictionary<string, object>();
             entry["type"] = "command";
             entry["command"] = OurCommand;
