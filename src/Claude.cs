@@ -655,7 +655,9 @@ namespace AIUsageTracker
             if (!hasDate)
             {
                 dt = DateTime.Today + dt.TimeOfDay;
-                if (dt < DateTime.Now) dt = dt.AddDays(1);
+                // 분 단위로 오는 시각이라 막 지난 리셋은 내일로 넘기지 않는다
+                if (dt < DateTime.Now.AddMinutes(-2)) dt = dt.AddDays(1);
+                else if (dt > DateTime.Now.AddDays(1).AddMinutes(-2)) dt = dt.AddDays(-1);
             }
             else if (!hasYear && dt < DateTime.Now.AddDays(-1))
             {
