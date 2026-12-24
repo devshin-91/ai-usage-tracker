@@ -27,7 +27,7 @@ namespace AIUsageTracker
         SettingsForm settingsForm;
         Icon appIcon;
         float scale = 1f;
-        DateTime lastRepaint = DateTime.Now;
+        DateTime lastRepaint = DateTime.UtcNow;
 
         Rectangle settingsButton, refreshButton, closeButton;
         int hoverButton;   // 0 없음, 1 새로고침, 2 닫기, 3 설정
@@ -207,15 +207,15 @@ namespace AIUsageTracker
         void Tick()
         {
             foreach (var p in providers)
-                if (p.Enabled && !p.Busy && (DateTime.Now >= p.NextDue || p.ForceRefresh)) Start(p);
-            if ((DateTime.Now - lastRepaint).TotalSeconds >= 15) UpdateLayoutAndPaint();
+                if (p.Enabled && !p.Busy && (DateTime.UtcNow >= p.NextDue || p.ForceRefresh)) Start(p);
+            if ((DateTime.UtcNow - lastRepaint).TotalSeconds >= 15) UpdateLayoutAndPaint();
             if (TopMost && Visible && !IsActuallyTopMost) ApplyTopMost(true);
         }
 
         // 간격이 '끄기'(0)면 자동으로 조회하지 않는다. 수동 새로고침은 ForceRefresh로 동작한다
         static DateTime NextCheck(Provider p)
         {
-            return p.IntervalSec > 0 ? DateTime.Now.AddSeconds(p.IntervalSec) : DateTime.MaxValue;
+            return p.IntervalSec > 0 ? DateTime.UtcNow.AddSeconds(p.IntervalSec) : DateTime.MaxValue;
         }
 
         void Start(Provider p)
@@ -238,10 +238,10 @@ namespace AIUsageTracker
                     {
                         p.Last = result;
                         p.NextDue = NextCheck(p);
-                        if (p.LoginWatchUntil > DateTime.Now)
+                        if (p.LoginWatchUntil > DateTime.UtcNow)
                         {
                             if (result.LoginCommand == null && result.Error == null) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
-                            else p.NextDue = DateTime.Now.AddSeconds(15);
+                            else p.NextDue = DateTime.UtcNow.AddSeconds(15);
                         }
                         p.Busy = false;
                         UpdateLayoutAndPaint();
@@ -264,7 +264,7 @@ namespace AIUsageTracker
 
         void UpdateLayoutAndPaint()
         {
-            lastRepaint = DateTime.Now;
+            lastRepaint = DateTime.UtcNow;
             int h = MeasureHeight();
             if (ClientSize.Height != h) ClientSize = new Size(S(LogicalWidth), h);
             UpdateTrayText();
@@ -551,8 +551,8 @@ namespace AIUsageTracker
                 psi.WorkingDirectory = Paths.Home;
                 Process.Start(psi);
                 // 로그인이 끝나면 바로 보이도록 10분 동안 15초마다 다시 확인한다
-                p.LoginWatchUntil = DateTime.Now.AddMinutes(10);
-                var due = DateTime.Now.AddSeconds(15);
+                p.LoginWatchUntil = DateTime.UtcNow.AddMinutes(10);
+                var due = DateTime.UtcNow.AddSeconds(15);
                 if (p.NextDue > due) p.NextDue = due;
             }
             catch (Exception ex)

@@ -95,12 +95,12 @@ namespace AIUsageTracker
         public string Name;
         public Color Accent;
         public int IntervalSec = 60;
-        public DateTime NextDue = DateTime.MinValue;
+        public DateTime NextDue = DateTime.MinValue;           // UTC. 서머타임이 끝날 때 시계가 뒤로 가도 멈추지 않는다
         public volatile bool Busy;
         public volatile bool ForceRefresh;   // 수동 새로고침: 느린 CLI 조회도 바로 다시 실행
         public bool Enabled = true;
         public ServiceStatus Last;
-        public DateTime LoginWatchUntil = DateTime.MinValue;   // 로그인 창을 연 뒤 이 시각까지 자주 다시 확인
+        public DateTime LoginWatchUntil = DateTime.MinValue;   // 로그인 창을 연 뒤 이 시각(UTC)까지 자주 다시 확인
 
         // 설정의 '한도 조회 간격'. CLI를 실행하는 조회는 모두 이 간격을 따른다
         public static int LimitIntervalSec = 300;
