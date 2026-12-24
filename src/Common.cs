@@ -467,20 +467,32 @@ namespace AIUsageTracker
     {
         readonly Dictionary<string, string> values = new Dictionary<string, string>();
         readonly string path;
+        bool loadFailed;
 
         public Settings()
         {
             path = Path.Combine(Paths.DataDir, "settings.ini");
+            loadFailed = !Load(values);
+        }
+
+        bool Load(Dictionary<string, string> into)
+        {
             try
             {
-                if (!File.Exists(path)) return;
-                foreach (var line in File.ReadAllLines(path))
+                if (!File.Exists(path)) return true;
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var reader = new StreamReader(fs, Encoding.UTF8))
                 {
-                    int i = line.IndexOf('=');
-                    if (i > 0) values[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        int i = line.IndexOf('=');
+                        if (i > 0) into[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                    }
                 }
+                return true;
             }
-            catch { }
+            catch { return false; }
         }
 
         public int GetInt(string key, int def)
@@ -509,6 +521,14 @@ namespace AIUsageTracker
 
         public void Save()
         {
+            if (loadFailed)
+            {
+                // 시작할 때 읽지 못한 설정을 지우지 않도록, 저장된 값을 먼저 합친다. 아직도 못 읽으면 쓰지 않는다
+                var saved = new Dictionary<string, string>();
+                if (!Load(saved)) return;
+                foreach (var kv in saved) if (!values.ContainsKey(kv.Key)) values[kv.Key] = kv.Value;
+                loadFailed = false;
+            }
             try
             {
                 var sb = new StringBuilder();
