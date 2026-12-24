@@ -598,7 +598,7 @@ namespace AIUsageTracker
                 foreach (Match m in UsageLine.Matches(text))
                 {
                     double pct = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
-                    windows.Add(Row(m.Groups[1].Value.Trim(), pct, ParseReset(m.Groups[3].Value)));
+                    windows.Add(Row(m.Groups[1].Value.Trim(), pct, ParseReset(m.Groups[3].Value, m.Groups[1].Value.Trim().Equals("Current session", StringComparison.OrdinalIgnoreCase))));
                 }
                 if (windows.Count == 0)
                 {
@@ -646,7 +646,7 @@ namespace AIUsageTracker
 
         [DllImport("kernel32.dll")] static extern void GetLocalTime(out SystemTime time);
 
-        static DateTime? ParseReset(string text)
+        static DateTime? ParseReset(string text, bool session)
         {
             if (string.IsNullOrEmpty(text)) return null;
             text = Regex.Replace(text, @"\s*\([^)]*\)\s*$", "").Trim();
@@ -671,9 +671,10 @@ namespace AIUsageTracker
             if (!hasDate)
             {
                 dt = now.Date + dt.TimeOfDay;
-                // 분 단위로 오는 시각이라 막 지난 리셋은 내일로 넘기지 않는다
-                if (dt < now.AddMinutes(-2)) dt = dt.AddDays(1);
-                else if (dt > now.AddDays(1).AddMinutes(-2)) dt = dt.AddDays(-1);
+                // 분 단위로 오는 시각이라 막 지난 5시간 리셋은 내일로 넘기지 않는다. 주간 한도는 정말 내일일 수 있다
+                int margin = session ? 2 : 0;
+                if (dt < now.AddMinutes(-margin)) dt = dt.AddDays(1);
+                else if (dt > now.AddDays(1).AddMinutes(-margin)) dt = dt.AddDays(-1);
             }
             else if (!hasYear && dt < now.AddDays(-1))
             {
