@@ -13,6 +13,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("AI Usage Tracker")]
 [assembly: AssemblyVersion("1.1.0.0")]
 [assembly: AssemblyFileVersion("1.1.0.0")]
+// 260자가 넘는 경로(\\?\)를 쓰려면 4.6.2 이상이어야 한다. 4.7.1부터 바뀌는 화면 기본값은 켜지 않는다
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6.2")]
 
 namespace AIUsageTracker
 {

@@ -235,6 +235,8 @@ namespace AIUsageTracker
         {
             string root = Path.Combine(Paths.ClaudeConfigDir, "projects");
             if (!Directory.Exists(root)) return;
+            root = Path.GetFullPath(root);
+            if (!root.StartsWith(@"\\")) root = @"\\?\" + root;   // 260자가 넘는 대화 기록 경로도 읽는다
             DateTime cutoff = DateTime.Now.Date.AddDays(-1);
             foreach (var file in Directory.EnumerateFiles(root, "*.jsonl", SearchOption.AllDirectories))
             {
