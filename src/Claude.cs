@@ -603,6 +603,11 @@ namespace AIUsageTracker
                     double pct = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
                     windows.Add(Row(m.Groups[1].Value.Trim(), pct, ParseReset(m.Groups[3].Value, m.Groups[1].Value.Trim().Equals("Current session", StringComparison.OrdinalIgnoreCase))));
                 }
+                if (windows.Count == 0 && subscriber)
+                {
+                    usageError = () => L.T("/usage 결과를 읽을 수 없음");
+                    return;
+                }
                 if (windows.Count == 0)
                 {
                     usageWindows = null;
