@@ -410,7 +410,7 @@ namespace AIUsageTracker
                 try
                 {
                     Directory.CreateDirectory(local);
-                    string probe = Path.Combine(local, ".write-test");
+                    string probe = Path.Combine(local, ".write-test-" + Guid.NewGuid().ToString("N"));   // 동시에 실행된 프로세스끼리 겹치지 않게
                     File.WriteAllText(probe, "");
                     File.Delete(probe);
                     dataDir = local;
