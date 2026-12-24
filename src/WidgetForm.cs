@@ -265,6 +265,8 @@ namespace AIUsageTracker
         void UpdateLayoutAndPaint()
         {
             lastRepaint = DateTime.UtcNow;
+            foreach (var p in providers)
+                if (p.Last != null) foreach (var w in p.Last.Windows) w.ClearIfReset();   // 조회한 뒤에 리셋된 한도
             int h = MeasureHeight();
             if (ClientSize.Height != h) ClientSize = new Size(S(LogicalWidth), h);
             UpdateTrayText();

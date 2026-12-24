@@ -27,12 +27,15 @@ namespace AIUsageTracker
             w.Label = label;
             w.Percent = percent;
             w.ResetsAt = resetsAt;
-            if (resetsAt.HasValue && resetsAt.Value <= DateTime.Now)
-            {
-                w.Percent = null;
-                w.Note = L.T("리셋됨");
-            }
+            w.ClearIfReset();
             return w;
+        }
+
+        public void ClearIfReset()
+        {
+            if (!ResetsAt.HasValue || ResetsAt.Value > DateTime.Now) return;
+            Percent = null;
+            Note = L.T("리셋됨");
         }
     }
 
