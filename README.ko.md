@@ -118,8 +118,8 @@ Google의 [Antigravity 추가 약관](https://antigravity.google/terms) 6조는 
 ## 문제 해결
 
 ```powershell
-AIUsageTracker.exe --diagnose | Out-String
-AIUsageTracker.exe --diagnose --lang en | Out-String
+.\AIUsageTracker.exe --diagnose | Out-String
+.\AIUsageTracker.exe --diagnose --lang en | Out-String
 ```
 
 `--diagnose`는 위젯과 같은 코드로 각 서비스를 한 번 조회해 결과를 출력합니다. 이메일이나 계정 ID는 출력하지 않습니다.

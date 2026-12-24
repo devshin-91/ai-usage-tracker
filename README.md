@@ -118,8 +118,8 @@ Google's [Antigravity Additional Terms](https://antigravity.google/terms) (Secti
 ## Troubleshooting
 
 ```powershell
-AIUsageTracker.exe --diagnose | Out-String
-AIUsageTracker.exe --diagnose --lang en | Out-String
+.\AIUsageTracker.exe --diagnose | Out-String
+.\AIUsageTracker.exe --diagnose --lang en | Out-String
 ```
 
 `--diagnose` queries each service once with the same code as the widget and prints the result. It does not print your email or account IDs.

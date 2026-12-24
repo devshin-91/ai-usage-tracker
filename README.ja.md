@@ -118,8 +118,8 @@ Google の [Antigravity 追加利用規約](https://antigravity.google/terms)第
 ## トラブルシューティング
 
 ```powershell
-AIUsageTracker.exe --diagnose | Out-String
-AIUsageTracker.exe --diagnose --lang ja | Out-String
+.\AIUsageTracker.exe --diagnose | Out-String
+.\AIUsageTracker.exe --diagnose --lang ja | Out-String
 ```
 
 `--diagnose` はウィジェットと同じコードで各サービスを 1 回照会し、結果を出力します。メールアドレスやアカウント ID は出力しません。

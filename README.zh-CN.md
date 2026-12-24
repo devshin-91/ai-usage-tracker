@@ -118,8 +118,8 @@ Google 的 [Antigravity 附加条款](https://antigravity.google/terms)第 6 条
 ## 故障排查
 
 ```powershell
-AIUsageTracker.exe --diagnose | Out-String
-AIUsageTracker.exe --diagnose --lang zh | Out-String
+.\AIUsageTracker.exe --diagnose | Out-String
+.\AIUsageTracker.exe --diagnose --lang zh | Out-String
 ```
 
 `--diagnose` 会用与小组件相同的代码查询每个服务一次并输出结果，不会输出邮箱或账号 ID。
