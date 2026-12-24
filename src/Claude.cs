@@ -241,7 +241,7 @@ namespace AIUsageTracker
             root = Path.GetFullPath(root);
             if (!root.StartsWith(@"\\")) root = @"\\?\" + root;   // 260자가 넘는 대화 기록 경로도 읽는다
             DateTime cutoff = DateTime.Now.Date.AddDays(-1);
-            foreach (var file in Directory.EnumerateFiles(root, "*.jsonl", SearchOption.AllDirectories))
+            foreach (var file in Transcripts(root))
             {
                 try
                 {
@@ -257,6 +257,26 @@ namespace AIUsageTracker
                 catch (UnauthorizedAccessException) { }
             }
             Prune();
+        }
+
+        // 읽을 수 없는 폴더는 건너뛰고 나머지를 센다
+        static IEnumerable<string> Transcripts(string root)
+        {
+            var folders = new Stack<string>();
+            folders.Push(root);
+            while (folders.Count > 0)
+            {
+                string folder = folders.Pop();
+                string[] files;
+                try
+                {
+                    files = Directory.GetFiles(folder, "*.jsonl");
+                    foreach (var sub in Directory.GetDirectories(folder)) folders.Push(sub);
+                }
+                catch (IOException) { continue; }
+                catch (UnauthorizedAccessException) { continue; }
+                foreach (var file in files) yield return file;
+            }
         }
 
         long ReadFrom(string file, long offset)
