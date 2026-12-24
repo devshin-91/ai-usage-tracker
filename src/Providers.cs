@@ -123,7 +123,7 @@ namespace AIUsageTracker
                 if (remaining.TotalMilliseconds <= 0) throw new TimeoutException();
                 Task<string> read = p.StandardOutput.ReadLineAsync();
                 if (!read.Wait(remaining)) throw new TimeoutException();
-                if (read.Result == null) throw new IOException("app-server가 종료됨");
+                if (read.Result == null) throw new IOException(L.T("app-server가 종료됨"));
                 object msg;
                 try { msg = Json.Parse(read.Result); }
                 catch { continue; }

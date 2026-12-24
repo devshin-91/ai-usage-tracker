@@ -86,6 +86,7 @@ namespace AIUsageTracker
             Add("알 수 없는 오류", "Unknown error", "不明なエラー", "未知错误");
             Add("Codex 응답 시간 초과", "Codex timed out", "Codex がタイムアウト", "Codex 超时");
             Add("Codex 조회 실패: {0}", "Codex query failed: {0}", "Codex の取得に失敗: {0}", "Codex 查询失败: {0}");
+            Add("app-server가 종료됨", "app-server exited", "app-server が終了しました", "app-server 已退出");
             Add("사용량 정보 없음", "No usage data", "使用量データなし", "无用量数据");
             Add("한도 도달 ({0})", "Limit reached ({0})", "上限に到達 ({0})", "已达限额 ({0})");
             Add("크레딧 무제한", "Unlimited credits", "クレジット無制限", "无限额度");
