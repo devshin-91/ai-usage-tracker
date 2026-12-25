@@ -34,7 +34,7 @@ namespace AIUsageTracker
 
         public void ClearIfReset()
         {
-            if (!ResetsAt.HasValue || ResetsAt.Value > DateTime.Now) return;
+            if (!ResetsAt.HasValue || ResetsAt.Value.ToUniversalTime() > DateTime.UtcNow) return;
             Percent = null;
             Note = L.T("리셋됨");
         }
