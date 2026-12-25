@@ -195,7 +195,7 @@ namespace AIUsageTracker
                 AddWindow(s, group, Json.Obj(buckets[i], "secondary"));
                 AddSpendLimit(s, group, Json.Obj(buckets[i], "individualLimit"));
                 string reachedType = Json.Str(buckets[i], "rateLimitReachedType");
-                if (!string.IsNullOrEmpty(reachedType)) reachedTypes.Add(group == null ? reachedType : group + ": " + reachedType);
+                if (!string.IsNullOrEmpty(reachedType) && !FullLimitsReset(buckets[i])) reachedTypes.Add(group == null ? reachedType : group + ": " + reachedType);
             }
             foreach (var w in s.Windows)
                 if (w.Percent.HasValue && w.Percent.Value > 0) s.Active = true;
@@ -215,6 +215,21 @@ namespace AIUsageTracker
             }
             double? resets = Json.Num(result, "rateLimitResetCredits", "availableCount");
             if (resets.HasValue && resets.Value > 0) s.Lines.Add(L.F("한도 리셋권 {0}개 보유", resets.Value));
+        }
+
+        // 다 쓴 한도가 있었고 모두 리셋되었는지
+        static bool FullLimitsReset(IDictionary<string, object> bucket)
+        {
+            bool any = false;
+            foreach (var key in new[] { "primary", "secondary" })
+            {
+                var w = Json.Obj(bucket, key);
+                if (w == null || !(Json.Num(w, "usedPercent") >= 100)) continue;
+                double? resets = Json.Num(w, "resetsAt");
+                if (!resets.HasValue || Fmt.FromUnix(resets.Value).ToUniversalTime() > DateTime.UtcNow) return false;
+                any = true;
+            }
+            return any;
         }
 
         // limitName → 모델 slug → limitId 순으로 사람이 읽을 이름을 고른다

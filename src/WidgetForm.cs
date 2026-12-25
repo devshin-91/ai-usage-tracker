@@ -272,7 +272,8 @@ namespace AIUsageTracker
         {
             lastRepaint = DateTime.UtcNow;
             foreach (var p in providers)
-                if (p.Last != null) foreach (var w in p.Last.Windows) w.ClearIfReset();   // 조회한 뒤에 리셋된 한도
+                if (p.Last != null) foreach (var w in p.Last.Windows)
+                    if (w.ClearIfReset() && p.HasSavedResult) p.NextDue = DateTime.MinValue;   // 조회한 뒤에 리셋된 한도. 저장된 값으로 카드를 다시 만든다
             int h = MeasureHeight();
             if (ClientSize.Height != h) ChangeHeight(h);
             UpdateTrayText();

@@ -32,11 +32,14 @@ namespace AIUsageTracker
             return w;
         }
 
-        public void ClearIfReset()
+        // 이번에 비웠으면 true
+        public bool ClearIfReset()
         {
-            if (!ResetsAt.HasValue || ResetsAt.Value.ToUniversalTime() > DateTime.UtcNow) return;
+            if (Note != null) return false;
+            if (!ResetsAt.HasValue || ResetsAt.Value.ToUniversalTime() > DateTime.UtcNow) return false;
             Percent = null;
             Note = L.T("리셋됨");
+            return true;
         }
     }
 
