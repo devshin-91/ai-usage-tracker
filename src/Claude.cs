@@ -117,15 +117,15 @@ namespace AIUsageTracker
         // 다른 폴더의 exe로 연결했으면 원래 값은 그 exe 옆 data 폴더에 있다
         static string FindPrevious(IDictionary<string, object> root)
         {
-            if (File.Exists(PreviousPath)) return PreviousPath;
+            string own = File.Exists(PreviousPath) ? PreviousPath : null;
             var parts = (Json.Str(root, "statusLine", "command") ?? "").Split('"');
-            if (parts.Length < 3) return null;
+            if (parts.Length < 3) return own;
             try
             {
                 string path = Path.Combine(Path.GetDirectoryName(parts[1]), "data", "previous_statusline.json");
-                return File.Exists(path) ? path : null;
+                return File.Exists(path) ? path : own;   // 이 exe에 남은 값은 더 오래된 것일 수 있다
             }
-            catch (ArgumentException) { return null; }
+            catch (ArgumentException) { return own; }
         }
 
         public static string OurCommand
@@ -183,7 +183,7 @@ namespace AIUsageTracker
             else if (state == StatusLineState.OtherPath)
             {
                 string found = FindPrevious(root);
-                if (found != null && found != PreviousPath) File.Copy(found, PreviousPath);
+                if (found != null) File.WriteAllText(PreviousPath, File.ReadAllText(found, Encoding.UTF8), new UTF8Encoding(false));
             }
             var entry = new Dictionary<string, object>();
             entry["type"] = "command";
