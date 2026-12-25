@@ -738,11 +738,11 @@ namespace AIUsageTracker
             var shift = TimeSpan.FromMinutes(Math.Round((now - DateTime.Now).TotalMinutes));
             bool hasDate = Regex.IsMatch(text, @"^[A-Za-z]{3}");
             bool hasYear = Regex.IsMatch(text, @"\d{4}");
+            // 분 단위로 오는 시각이라 막 지난 5시간 리셋은 내일로 넘기지 않는다. 주간 한도는 정말 내일일 수 있다
+            int margin = session ? 2 : 0;
             if (!hasDate)
             {
                 dt = now.Date + dt.TimeOfDay;
-                // 분 단위로 오는 시각이라 막 지난 5시간 리셋은 내일로 넘기지 않는다. 주간 한도는 정말 내일일 수 있다
-                int margin = session ? 2 : 0;
                 if (dt < now.AddMinutes(-margin)) dt = dt.AddDays(1);
                 else if (dt > now.AddDays(1).AddMinutes(-margin)) dt = dt.AddDays(-1);
             }
@@ -750,7 +750,15 @@ namespace AIUsageTracker
             {
                 dt = dt.AddYears(1);
             }
-            return dt - shift;
+            dt = dt - shift;
+            // 서머타임이 끝날 때 두 번 오는 시각을 .NET은 뒤의 것(표준시)으로 본다. 앞의 것이 아직 지나지 않았으면 앞의 것을 쓴다
+            if (TimeZoneInfo.Local.IsAmbiguousTime(dt))
+            {
+                var offsets = TimeZoneInfo.Local.GetAmbiguousTimeOffsets(dt);
+                var first = DateTime.SpecifyKind(dt - (offsets[0] > offsets[1] ? offsets[0] : offsets[1]), DateTimeKind.Utc);
+                if (first >= DateTime.UtcNow.AddMinutes(-margin)) return first.ToLocalTime();
+            }
+            return dt;
         }
 
         void RefreshUtilIfChanged()
