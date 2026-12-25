@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 namespace AIUsageTracker
@@ -335,18 +336,28 @@ namespace AIUsageTracker
             using (var p = Process.Start(StartInfo(exe, isScript, args)))
             {
                 p.StandardInput.Close();
-                var stdout = p.StandardOutput.ReadToEndAsync();
-                var errors = p.StandardError.ReadToEndAsync();
+                StringBuilder output = new StringBuilder(), errors = new StringBuilder();
+                var reads = new[] { Collect(p.StandardOutput, output), Collect(p.StandardError, errors) };
                 if (!p.WaitForExit(timeoutSec * 1000))
                 {
                     KillTree(p);
                     throw new TimeoutException();
                 }
-                if (!stdout.Wait(5000)) throw new TimeoutException();   // CLI가 남긴 자식 프로세스가 출력을 잡고 있는 경우
-                errors.Wait(5000);
-                stderr = errors.IsCompleted ? errors.Result : "";
-                return stdout.Result;
+                Task.WaitAll(reads, 5000);   // CLI가 남긴 자식 프로세스가 출력을 잡고 있으면 그때까지 받은 것을 쓴다
+                lock (errors) stderr = errors.ToString();
+                lock (output) return output.ToString();
             }
+        }
+
+        static Task Collect(StreamReader reader, StringBuilder into)
+        {
+            return Task.Factory.StartNew(() =>
+            {
+                var buffer = new char[4096];
+                int n;
+                while ((n = reader.Read(buffer, 0, buffer.Length)) > 0)
+                    lock (into) into.Append(buffer, 0, n);
+            }, TaskCreationOptions.LongRunning);
         }
 
         // 로그아웃 상태에서 CLI들이 내는 문구
