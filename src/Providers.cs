@@ -221,10 +221,11 @@ namespace AIUsageTracker
         static bool FullLimitsReset(IDictionary<string, object> bucket)
         {
             bool any = false;
-            foreach (var key in new[] { "primary", "secondary" })
+            foreach (var key in new[] { "primary", "secondary", "individualLimit" })
             {
                 var w = Json.Obj(bucket, key);
-                if (w == null || !(Json.Num(w, "usedPercent") >= 100)) continue;
+                bool full = key == "individualLimit" ? Json.Num(w, "remainingPercent") <= 0 : Json.Num(w, "usedPercent") >= 100;   // 지출 한도는 남은 %로 온다
+                if (!full) continue;
                 double? resets = Json.Num(w, "resetsAt");
                 if (!resets.HasValue || Fmt.FromUnix(resets.Value).ToUniversalTime() > DateTime.UtcNow) return false;
                 any = true;
