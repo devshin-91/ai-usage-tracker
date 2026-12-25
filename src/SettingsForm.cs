@@ -78,7 +78,14 @@ namespace AIUsageTracker
                 apply();
             };
             combo.SelectedIndexChanged += delegate { if (!combo.DroppedDown) check(); };
-            combo.DropDownClosed += delegate { check(); };
+            bool cancelled = false;
+            combo.KeyDown += (sender, e) => cancelled = e.KeyCode == Keys.Escape && combo.DroppedDown;
+            combo.DropDownClosed += delegate
+            {
+                if (cancelled) combo.SelectedIndex = applied;
+                cancelled = false;
+                check();
+            };
         }
 
         // 언어가 바뀌면 문구를 다시 그리기 위해 컨트롤을 통째로 다시 만든다
