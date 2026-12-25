@@ -35,6 +35,7 @@ namespace AIUsageTracker
 
         IDictionary<string, object> lastResult;   // 마지막으로 성공한 조회. 언어만 바뀌면 이 값으로 카드를 다시 만든다
         DateTime lastResultAt;
+        const string ApiKey = "apiKey";           // API 키 로그인이라 한도가 없다는 표시
 
         public override bool HasSavedResult { get { return lastResult != null; } }
         public override DateTime CheckedAt { get { return lastResult != null ? lastResultAt : DateTime.UtcNow; } }
@@ -47,7 +48,7 @@ namespace AIUsageTracker
             if (!force && lastResult != null && (IntervalSec <= 0 || (DateTime.UtcNow - lastResultAt).TotalSeconds < IntervalSec))
             {
                 Parse(s, lastResult);
-                s.UpdatedAt = lastResultAt.ToLocalTime();
+                if (!lastResult.ContainsKey(ApiKey)) s.UpdatedAt = lastResultAt.ToLocalTime();
                 return s;
             }
             lastResult = null;
@@ -95,7 +96,9 @@ namespace AIUsageTracker
                 if (string.Equals(Json.Str(account, "result", "account", "type"), "apiKey", StringComparison.OrdinalIgnoreCase))
                 {
                     input.Close();
-                    s.Lines.Add(L.T("API 키 사용 중: 구독 한도 없음"));
+                    lastResult = new Dictionary<string, object> { { ApiKey, true } };
+                    lastResultAt = DateTime.UtcNow;
+                    Parse(s, lastResult);
                     return s;
                 }
 
@@ -158,6 +161,11 @@ namespace AIUsageTracker
 
         static void Parse(ServiceStatus s, IDictionary<string, object> result)
         {
+            if (result != null && result.ContainsKey(ApiKey))
+            {
+                s.Lines.Add(L.T("API 키 사용 중: 구독 한도 없음"));
+                return;
+            }
             var limits = Json.Obj(result, "rateLimits");
             if (limits == null)
             {
