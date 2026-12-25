@@ -110,7 +110,8 @@ namespace AIUsageTracker
                 {
                     p.IntervalSec = Provider.LimitIntervalSec;
                     var due = NextCheck(p);
-                    if (p.IntervalSec <= 0 || p.NextDue > due) p.NextDue = due;
+                    if (p.IntervalSec > 0 && p.NextDue == DateTime.MaxValue) p.NextDue = DateTime.MinValue;   // '끄기'에서 다시 켰다
+                    else if (p.IntervalSec <= 0 || p.NextDue > due) p.NextDue = due;
                 }
             }
 
