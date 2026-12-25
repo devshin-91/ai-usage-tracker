@@ -434,7 +434,7 @@ namespace AIUsageTracker
             if (force) snapFileTime = DateTime.MinValue;   // 연동을 해제했으면 스냅샷 값을 버린다
 
             var s = NewStatus();
-            if (LimitIntervalSec > 0 && !usageDisabled && (force || (DateTime.UtcNow - usageLastRun).TotalSeconds >= LimitIntervalSec))
+            if (!usageDisabled && (force || LimitIntervalSec > 0 && (DateTime.UtcNow - usageLastRun).TotalSeconds >= LimitIntervalSec))
             {
                 usageLastRun = DateTime.UtcNow;
                 RunUsageCommand();
