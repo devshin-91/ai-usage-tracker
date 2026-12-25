@@ -487,7 +487,7 @@ namespace AIUsageTracker
                 AddSource(sources, utilCache, utilCapturedAt);
                 AddSource(sources, usageWindows, usageAt);
                 AddSource(sources, snapCache, snapCapturedAt);
-                sources.Sort((x, y) => x.Key.CompareTo(y.Key));
+                sources.Sort((x, y) => x.Key.ToUniversalTime().CompareTo(y.Key.ToUniversalTime()));   // 서머타임이 끝날 때 시계가 뒤로 가도 순서가 바뀌지 않는다
 
                 var rows = new List<CachedWindow>();
                 DateTime? latestAt = null;
@@ -532,7 +532,7 @@ namespace AIUsageTracker
 
         bool IsCurrentAccount(DateTime? capturedAt)
         {
-            return capturedAt.HasValue && capturedAt.Value >= accountSince;
+            return capturedAt.HasValue && capturedAt.Value.ToUniversalTime() >= accountSince.ToUniversalTime();
         }
 
         void AddSource(List<KeyValuePair<DateTime, List<CachedWindow>>> sources, List<CachedWindow> windows, DateTime? capturedAt)
