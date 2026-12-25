@@ -261,7 +261,10 @@ namespace AIUsageTracker
             s.Lines.Add(L.T("한도 %: 약관상 외부 조회 불가 (앱에서 확인)"));
 
             string gemini = Path.Combine(Paths.Home, ".gemini");
-            var roots = Directory.Exists(gemini) ? Directory.GetDirectories(gemini, "antigravity*") : new string[0];
+            var roots = new[] { Path.Combine(gemini, "antigravity"), Path.Combine(gemini, "antigravity-cli") };
+            try { if (Directory.Exists(gemini)) roots = Directory.GetDirectories(gemini, "antigravity*"); }
+            catch (IOException) { }   // 목록을 볼 수 없으면 알려진 두 폴더만 본다
+            catch (UnauthorizedAccessException) { }
 
             var lastByConversation = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
             bool found = false;
