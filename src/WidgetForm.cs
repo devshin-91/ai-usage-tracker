@@ -227,6 +227,7 @@ namespace AIUsageTracker
         void Start(Provider p)
         {
             p.Busy = true;
+            string lang = L.Lang;
             Task.Factory.StartNew(() => p.Fetch()).ContinueWith(t =>
             {
                 ServiceStatus result;
@@ -244,6 +245,7 @@ namespace AIUsageTracker
                     {
                         p.Last = result;
                         p.NextDue = p.IntervalSec > 0 ? p.CheckedAt.AddSeconds(p.IntervalSec) : DateTime.MaxValue;
+                        if (lang != L.Lang && (p.IntervalSec > 0 || p.HasSavedResult)) p.NextDue = DateTime.MinValue;   // 조회하는 동안 언어가 바뀌었다 (ApplyOptions)
                         if (p.LoginWatchUntil > DateTime.UtcNow)
                         {
                             if (result.LoginCommand == null && (result.Error == null || result.ErrorIsLocal)) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
