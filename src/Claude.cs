@@ -592,9 +592,12 @@ namespace AIUsageTracker
                 TrackAccount(auth);
                 string subscription = Json.Str(auth, "subscriptionType");
                 string planTier = Json.Str(auth, "planTier");
-                plan = Fmt.PlanName(subscription, planTier);
                 string method = Json.Str(auth, "authMethod") ?? "";
-                subscriber = !string.IsNullOrEmpty(subscription) && method.IndexOf("api", StringComparison.OrdinalIgnoreCase) < 0;
+                if (auth != null)   // 응답을 못 읽었으면 알고 있던 플랜을 그대로 둔다
+                {
+                    plan = Fmt.PlanName(subscription, planTier);
+                    subscriber = !string.IsNullOrEmpty(subscription) && method.IndexOf("api", StringComparison.OrdinalIgnoreCase) < 0;
+                }
                 if (!string.IsNullOrEmpty(subscription)) noPlanLogin = false;
                 if (method.IndexOf("api", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
@@ -631,7 +634,7 @@ namespace AIUsageTracker
                     double pct = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
                     windows.Add(Row(m.Groups[1].Value.Trim(), pct, ParseReset(m.Groups[3].Value, m.Groups[1].Value.Trim().Equals("Current session", StringComparison.OrdinalIgnoreCase))));
                 }
-                if (windows.Count == 0 && subscriber)
+                if (windows.Count == 0 && (subscriber || auth == null))
                 {
                     usageError = () => L.T("/usage 결과를 읽을 수 없음");
                     return;
