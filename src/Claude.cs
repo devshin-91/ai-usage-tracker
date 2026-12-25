@@ -142,21 +142,37 @@ namespace AIUsageTracker
             get { return "\"" + Paths.ExePath.Replace('\\', '/') + "\" --statusline"; }
         }
 
+        static string ReadSettings()
+        {
+            return File.Exists(SettingsPath) ? File.ReadAllText(SettingsPath, Encoding.UTF8) : null;
+        }
+
         static IDictionary<string, object> Load()
         {
-            if (!File.Exists(SettingsPath)) return new Dictionary<string, object>();
-            var root = Json.Parse(File.ReadAllText(SettingsPath, Encoding.UTF8)) as IDictionary<string, object>;
+            string text;
+            return Load(out text);
+        }
+
+        static IDictionary<string, object> Load(out string text)
+        {
+            text = ReadSettings();
+            if (text == null) return new Dictionary<string, object>();
+            var root = Json.Parse(text) as IDictionary<string, object>;
             if (root == null) throw new InvalidDataException(L.T("settings.json 형식을 읽을 수 없습니다."));
             return root;
         }
 
-        static void Save(IDictionary<string, object> root)
+        // loaded는 Load가 읽은 글이다. 그 뒤에 다른 프로그램이 파일을 고쳤으면 덮어쓰지 않는다
+        static void Save(IDictionary<string, object> root, string loaded)
         {
             Directory.CreateDirectory(Paths.ClaudeConfigDir);
             string backup = SettingsPath + ".aiusagetracker.bak";
             if (File.Exists(backup)) File.SetAttributes(backup, FileAttributes.Normal);   // 읽기 전용까지 복사된 백업은 덮어쓸 수 없다
             if (File.Exists(SettingsPath)) File.Copy(SettingsPath, backup, true);
-            Paths.WriteAtomic(SettingsPath, Json.Stringify(root, true) + "\n");
+            Paths.WriteAtomic(SettingsPath, Json.Stringify(root, true) + "\n", () =>
+            {
+                if (ReadSettings() != loaded) throw new InvalidOperationException(L.T("다른 프로그램이 settings.json을 바꿨습니다. 다시 시도하세요."));
+            });
         }
 
         public static StatusLineState Check()
@@ -183,7 +199,8 @@ namespace AIUsageTracker
         // 다른 statusLine이 있으면 force 없이는 덮어쓰지 않는다. 기존 값은 해제 시 복원용으로 보관.
         public static string Install(bool force)
         {
-            var root = Load();
+            string loaded;
+            var root = Load(out loaded);
             var state = Check(root);
             if (state == StatusLineState.Foreign)
             {
@@ -200,13 +217,14 @@ namespace AIUsageTracker
             entry["type"] = "command";
             entry["command"] = OurCommand;
             root["statusLine"] = entry;
-            Save(root);
+            Save(root, loaded);
             return "ok";
         }
 
         public static void Uninstall()
         {
-            var root = Load();
+            string loaded;
+            var root = Load(out loaded);
             var state = Check(root);
             if (state != StatusLineState.Installed && state != StatusLineState.OtherPath) return;
             object previous = null;
@@ -214,7 +232,7 @@ namespace AIUsageTracker
             if (found != null) previous = Json.Parse(File.ReadAllText(found, Encoding.UTF8));
             if (previous != null) root["statusLine"] = previous;
             else root.Remove("statusLine");
-            Save(root);
+            Save(root, loaded);
             if (File.Exists(PreviousPath)) File.Delete(PreviousPath);
         }
     }
