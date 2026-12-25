@@ -155,28 +155,30 @@ namespace AIUsageTracker
 
         public static StatusLineState Check()
         {
-            try
-            {
-                string cmd = Json.Str(Load(), "statusLine", "command");
-                if (string.IsNullOrEmpty(cmd)) return StatusLineState.NotInstalled;
-                if (cmd.IndexOf("--statusline", StringComparison.OrdinalIgnoreCase) < 0) return StatusLineState.Foreign;
-                if (string.Equals(cmd.Trim(), OurCommand, StringComparison.OrdinalIgnoreCase)) return StatusLineState.Installed;
-                // 이전 이름(UsageWidget)으로 등록된 것도 이 앱의 것으로 본다
-                if (cmd.IndexOf("AIUsageTracker", StringComparison.OrdinalIgnoreCase) >= 0
-                    || cmd.IndexOf("UsageWidget", StringComparison.OrdinalIgnoreCase) >= 0) return StatusLineState.OtherPath;
-                return StatusLineState.Foreign;
-            }
+            try { return Check(Load()); }
             catch
             {
                 return StatusLineState.NotInstalled;
             }
         }
 
+        static StatusLineState Check(IDictionary<string, object> root)
+        {
+            string cmd = Json.Str(root, "statusLine", "command");
+            if (string.IsNullOrEmpty(cmd)) return StatusLineState.NotInstalled;
+            if (cmd.IndexOf("--statusline", StringComparison.OrdinalIgnoreCase) < 0) return StatusLineState.Foreign;
+            if (string.Equals(cmd.Trim(), OurCommand, StringComparison.OrdinalIgnoreCase)) return StatusLineState.Installed;
+            // 이전 이름(UsageWidget)으로 등록된 것도 이 앱의 것으로 본다
+            if (cmd.IndexOf("AIUsageTracker", StringComparison.OrdinalIgnoreCase) >= 0
+                || cmd.IndexOf("UsageWidget", StringComparison.OrdinalIgnoreCase) >= 0) return StatusLineState.OtherPath;
+            return StatusLineState.Foreign;
+        }
+
         // 다른 statusLine이 있으면 force 없이는 덮어쓰지 않는다. 기존 값은 해제 시 복원용으로 보관.
         public static string Install(bool force)
         {
             var root = Load();
-            var state = Check();
+            var state = Check(root);
             if (state == StatusLineState.Foreign)
             {
                 if (!force) return "foreign";
@@ -199,7 +201,7 @@ namespace AIUsageTracker
         public static void Uninstall()
         {
             var root = Load();
-            var state = Check();
+            var state = Check(root);
             if (state != StatusLineState.Installed && state != StatusLineState.OtherPath) return;
             object previous = null;
             string found = FindPrevious(root);
