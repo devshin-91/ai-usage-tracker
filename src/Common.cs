@@ -81,6 +81,7 @@ namespace AIUsageTracker
         public List<UsageWindow> Windows = new List<UsageWindow>();
         public List<string> Lines = new List<string>();
         public string Error;
+        public bool ErrorIsLocal;     // Error가 이 PC의 기록을 못 읽은 것이라 로그인 여부와 관계없다
         public string LoginCommand;   // 로그아웃 상태일 때 사용자가 터미널에서 실행할 공식 로그인 명령
         public string LoginExe;       // 위 명령을 실제로 실행할 CLI 경로와 인자
         public bool LoginIsScript;

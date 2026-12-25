@@ -526,6 +526,7 @@ namespace AIUsageTracker
             catch (Exception ex)
             {
                 s.Error = L.F("기록 읽기 실패: {0}", ex.Message);
+                s.ErrorIsLocal = true;
             }
             return s;
         }

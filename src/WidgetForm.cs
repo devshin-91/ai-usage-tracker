@@ -246,7 +246,7 @@ namespace AIUsageTracker
                         p.NextDue = p.IntervalSec > 0 ? p.CheckedAt.AddSeconds(p.IntervalSec) : DateTime.MaxValue;
                         if (p.LoginWatchUntil > DateTime.UtcNow)
                         {
-                            if (result.LoginCommand == null && result.Error == null) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
+                            if (result.LoginCommand == null && (result.Error == null || result.ErrorIsLocal)) p.LoginWatchUntil = DateTime.MinValue;   // 로그인 완료
                             else p.NextDue = DateTime.UtcNow.AddSeconds(15);
                         }
                         p.Busy = false;
