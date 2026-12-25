@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -485,12 +486,25 @@ namespace AIUsageTracker
             get { return Path.Combine(DataDir, "claude_status.json"); }
         }
 
-        public static void WriteAtomic(string path, string content)
+        // check는 시도할 때마다 바꾸기 직전에 부른다. IOException이 아닌 예외를 던지면 쓰지 않고 끝낸다
+        public static void WriteAtomic(string path, string content, Action check = null)
         {
             string tmp = path + ".tmp";
             File.WriteAllText(tmp, content, new UTF8Encoding(false));
-            if (File.Exists(path)) File.Replace(tmp, path, null);
-            else File.Move(tmp, path);
+            // 다른 프로그램이 파일을 잠깐 열고 있으면 실패한다. 조금 뒤에 다시 시도하고, 그래도 안 되면 예외를 넘긴다
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    if (check != null) check();
+                    if (File.Exists(path)) File.Replace(tmp, path, null);
+                    else File.Move(tmp, path);
+                    return;
+                }
+                catch (IOException) { if (attempt == 5) throw; }
+                catch (UnauthorizedAccessException) { if (attempt == 5) throw; }
+                Thread.Sleep(50);
+            }
         }
     }
 
