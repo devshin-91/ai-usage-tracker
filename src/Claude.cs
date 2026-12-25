@@ -617,6 +617,8 @@ namespace AIUsageTracker
                 if (Json.Str(root, "local_command") != "usage" || (turns.HasValue && turns.Value > 0))
                 {
                     usageDisabled = true;
+                    needsLogin = false;   // 더는 확인하지 않으므로 예전 로그인 안내를 남기지 않는다
+                    noPlanLogin = false;
                     usageError = () => L.T("이 버전은 /usage 비대화형 조회를 지원하지 않음");
                     return;
                 }
