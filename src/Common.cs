@@ -429,9 +429,7 @@ namespace AIUsageTracker
                 try
                 {
                     Directory.CreateDirectory(local);
-                    string probe = Path.Combine(local, ".write-test-" + Guid.NewGuid().ToString("N"));   // 동시에 실행된 프로세스끼리 겹치지 않게
-                    File.WriteAllText(probe, "");
-                    File.Delete(probe);
+                    ProbeWrite(local);
                     dataDir = local;
                 }
                 catch
@@ -441,6 +439,20 @@ namespace AIUsageTracker
                 }
                 return dataDir;
             }
+        }
+
+        static void ProbeWrite(string folder)
+        {
+            string probe = Path.Combine(folder, ".write-test-" + Guid.NewGuid().ToString("N"));   // 동시에 실행된 프로세스끼리 겹치지 않게
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+        }
+
+        // DataDir과 같은 기준으로 폴더에 쓸 수 있는지 본다
+        public static bool CanWrite(string folder)
+        {
+            try { ProbeWrite(folder); return true; }
+            catch { return false; }
         }
 
         public static string ClaudeConfigDir

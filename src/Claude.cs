@@ -118,15 +118,21 @@ namespace AIUsageTracker
         static string FindPrevious(IDictionary<string, object> root)
         {
             string own = File.Exists(PreviousPath) ? PreviousPath : null;
+            if (own != null && Check(root) == StatusLineState.Installed) return own;   // 이 exe로 연결할 때 저장한 값
             var parts = (Json.Str(root, "statusLine", "command") ?? "").Split('"');
             if (parts.Length < 3) return own;
             try
             {
                 string data = Path.Combine(Path.GetDirectoryName(parts[1]), "data");
-                if (File.Exists(parts[1]) && !Directory.Exists(data))   // 쓰기 불가 폴더에 있는 exe (Paths.DataDir)
-                    data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AIUsageTracker");
                 string path = Path.Combine(data, "previous_statusline.json");
-                return File.Exists(path) ? path : own;   // 이 exe에 남은 값은 더 오래된 것일 수 있다
+                if (File.Exists(path)) return path;   // 이 exe에 남은 값은 더 오래된 것일 수 있다
+
+                // 쓰기 불가 폴더에 있는 exe는 여기에 저장한다 (Paths.DataDir)
+                string local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AIUsageTracker", "previous_statusline.json");
+                // 이전 버전은 다른 exe의 값을 옮겨 오지 않아, 저쪽에 값이 없으면 own이 하나뿐인 원래 값일 수 있다
+                if (!File.Exists(local) || (Directory.Exists(data) && Paths.CanWrite(data))) return own;
+                // exe를 혼자 옮겼으면 local에, data 폴더째 옮겼으면 이 exe 옆에 있다. 둘 다 있으면 나중에 저장한 것을 쓴다
+                return own == null || File.GetLastWriteTimeUtc(local) > File.GetLastWriteTimeUtc(own) ? local : own;
             }
             catch (ArgumentException) { return own; }
         }
