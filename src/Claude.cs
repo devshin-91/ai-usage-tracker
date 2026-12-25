@@ -184,6 +184,13 @@ namespace AIUsageTracker
             }
         }
 
+        // 이 앱의 statusLine이 연결돼 있는지. Check()와 달리 settings.json을 못 읽으면 예외를 넘긴다
+        public static bool IsConnected()
+        {
+            var state = Check(Load());
+            return state == StatusLineState.Installed || state == StatusLineState.OtherPath;
+        }
+
         static StatusLineState Check(IDictionary<string, object> root)
         {
             string cmd = Json.Str(root, "statusLine", "command");
@@ -769,15 +776,24 @@ namespace AIUsageTracker
 
         void RefreshSnapshotIfChanged()
         {
+            DateTime written;
             try
             {
                 var fi = new FileInfo(Paths.ClaudeSnapshot);
                 if (!fi.Exists) return;
                 if (fi.LastWriteTimeUtc == snapFileTime) return;
-                snapFileTime = fi.LastWriteTimeUtc;
+                written = fi.LastWriteTimeUtc;
             }
             catch { return; }
-            snapCache = ReadSnapshot(out snapCapturedAt, out snapModel);
+            DateTime? capturedAt;
+            string model;
+            bool ok;
+            var list = ReadSnapshot(out capturedAt, out model, out ok);
+            if (!ok) return;   // RefreshUtilIfChanged와 같이 이전 값을 두고 다음 조회 때 다시 읽는다
+            snapFileTime = written;
+            snapCache = list;
+            snapCapturedAt = capturedAt;
+            snapModel = model;
         }
 
         static List<CachedWindow> ReadCachedUtilization(out DateTime? fetchedAt, out bool ok)
@@ -875,20 +891,24 @@ namespace AIUsageTracker
             new[] { "monthly", "월간" },
         };
 
-        static List<CachedWindow> ReadSnapshot(out DateTime? capturedAt, out string model)
+        // settings.json이나 스냅샷을 못 읽었으면 ok가 false다. 연결되지 않은 것과 구분한다
+        static List<CachedWindow> ReadSnapshot(out DateTime? capturedAt, out string model, out bool ok)
         {
             capturedAt = null;
             model = null;
-            var state = ClaudeIntegration.Check();
-            if (state != StatusLineState.Installed && state != StatusLineState.OtherPath) return null;
-
+            ok = true;
             object snap = null;
             try
             {
+                if (!ClaudeIntegration.IsConnected()) return null;
                 if (File.Exists(Paths.ClaudeSnapshot))
                     snap = Json.Parse(File.ReadAllText(Paths.ClaudeSnapshot, Encoding.UTF8));
             }
-            catch { }
+            catch
+            {
+                ok = false;
+                return null;
+            }
             if (snap == null) return null;
 
             double? captured = Json.Num(snap, "captured_at");
