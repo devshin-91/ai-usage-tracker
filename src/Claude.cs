@@ -278,8 +278,8 @@ namespace AIUsageTracker
                     files = Directory.GetFiles(folder, "*.jsonl");
                     foreach (var sub in Directory.GetDirectories(folder)) folders.Push(sub);
                 }
-                catch (IOException) { continue; }
-                catch (UnauthorizedAccessException) { continue; }
+                catch (IOException) { if (folder == root) throw; continue; }   // 전체를 못 읽으면 0으로 보이지 않게 알린다
+                catch (UnauthorizedAccessException) { if (folder == root) throw; continue; }
                 foreach (var file in files) yield return file;
             }
         }
