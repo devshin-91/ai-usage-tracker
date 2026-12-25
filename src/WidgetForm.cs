@@ -612,7 +612,7 @@ namespace AIUsageTracker
             if (Location == dragStart) return;   // 옮기지 않고 누르기만 했다
             homeTop = Top;
             var wa = Screen.FromControl(this).WorkingArea;
-            settings.Set("OverEdge", Bottom > wa.Bottom || Top < wa.Top);   // 일부러 화면 위아래로 걸쳐 둔 위젯은 그대로 둔다
+            settings.Set("OverEdge", Bottom > wa.Bottom + S(16) || Top < wa.Top - S(16));   // 일부러 화면 위아래로 걸쳐 둔 위젯은 그대로 둔다. 조금 넘긴 것은 걸친 것으로 보지 않는다
             settings.Set("X", Left);
             settings.Set("Y", Top);
             settings.Save();
