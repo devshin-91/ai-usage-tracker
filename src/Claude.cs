@@ -122,7 +122,10 @@ namespace AIUsageTracker
             if (parts.Length < 3) return own;
             try
             {
-                string path = Path.Combine(Path.GetDirectoryName(parts[1]), "data", "previous_statusline.json");
+                string data = Path.Combine(Path.GetDirectoryName(parts[1]), "data");
+                if (File.Exists(parts[1]) && !Directory.Exists(data))   // 쓰기 불가 폴더에 있는 exe (Paths.DataDir)
+                    data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AIUsageTracker");
+                string path = Path.Combine(data, "previous_statusline.json");
                 return File.Exists(path) ? path : own;   // 이 exe에 남은 값은 더 오래된 것일 수 있다
             }
             catch (ArgumentException) { return own; }
