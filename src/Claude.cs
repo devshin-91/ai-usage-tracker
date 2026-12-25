@@ -608,13 +608,14 @@ namespace AIUsageTracker
                 var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --safe-mode --output-format json --no-session-persistence", 30, out stderr));
                 var messages = root as object[];   // verbose 설정이면 메시지 목록으로 온다
                 if (messages != null) root = Array.FindLast(messages, m => Json.Str(m, "type") == "result");
-                if (root == null)
+                bool answered = messages != null && root == null && Array.Exists(messages, m => Json.Str(m, "type") == "assistant");
+                if (root == null && !answered)
                 {
                     usageError = () => L.T("/usage 결과를 읽을 수 없음");
                     return;
                 }
                 double? turns = Json.Num(root, "num_turns");
-                if (Json.Str(root, "local_command") != "usage" || (turns.HasValue && turns.Value > 0))
+                if (answered || Json.Str(root, "local_command") != "usage" || (turns.HasValue && turns.Value > 0))
                 {
                     usageDisabled = true;
                     needsLogin = false;   // 더는 확인하지 않으므로 예전 로그인 안내를 남기지 않는다
