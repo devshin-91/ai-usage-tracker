@@ -640,7 +640,7 @@ namespace AIUsageTracker
                 }
 
                 // --safe-mode: 훅·플러그인·MCP를 불러오지 않아 빠르다 (기본 실행은 제한 시간을 넘기기도 한다)
-                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --safe-mode --output-format json --no-session-persistence", 30, out stderr));
+                var root = Cli.ParseJson(Cli.Run(exe, isScript, "-p \"/usage\" --safe-mode --output-format json --no-session-persistence", 90, out stderr));
                 var messages = root as object[];   // verbose 설정이면 메시지 목록으로 온다
                 if (messages != null) root = Array.FindLast(messages, m => Json.Str(m, "type") == "result");
                 bool answered = messages != null && root == null && Array.Exists(messages, m => Json.Str(m, "type") == "assistant");
