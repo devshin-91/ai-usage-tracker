@@ -630,7 +630,8 @@ namespace AIUsageTracker
             { "pro", "Pro" },
             { "pro_lite", "Pro Lite" },
             { "max", "Max" },
-            { "max_5x", "Ultra" },
+            { "max_5x", "Max" },
+            { "max_20x", "Ultra" },
         };
 
         public static string PlanName(string subscriptionType, string planTier)
